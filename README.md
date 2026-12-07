@@ -188,7 +188,13 @@ Two read-only queries in `queries/history/` pull 60 days of jobs and their statu
 | `1_jobs.sql` | Job created in the last 60 days | Brand, model, account, technician, labour allowance |
 | `2_status_history.sql` | Status change on those jobs | Arrival, start on bench, parts and quote waits, completion |
 
-Save both results in one workbook, one sheet each, or as two CSV files in one folder. The loader that reads them is not built yet.
+Export each result as a CSV file, then build the bench baseline workbook:
+
+```bash
+python analysis/bench_baseline.py --jobs jobs.csv --status status_history.csv --out dist/bench_baseline.xlsx
+```
+
+The workbook shows daily flow, output and bench hours per technician, fix times by brand and model, and turnaround. It holds per-person figures, so `dist/` is ignored by git.
 
 ## Run log
 
