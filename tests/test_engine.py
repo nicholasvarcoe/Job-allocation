@@ -327,3 +327,34 @@ def test_attendance_flag_from_last_activity():
     thursday = {4: "2026-12-03 15:00:00"}
     assert _attendance(4, thursday, RUN, set())["check"] is True
     assert _attendance(4, thursday, RUN, set(), ["mon", "tue", "wed", "thu"])["check"] is False   # does not work Fridays
+
+
+# ---------------------------------------------------------------- a technician who works from the Queue
+
+def test_works_from_queue_gets_what_is_left():
+    ann = Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=2)
+    pat = Tech(id=2, name="Pat", streams=["main"], brands={"Breville": 3}, daily_capacity=3, from_queue=True)
+    jobs = [job(n, age_days=10 - n) for n in range(1, 8)]
+    res = allocate(jobs, [ann, pat], RULES, RUN)
+    assert [a["tech"] for a in res["assignments"]] == ["Ann", "Ann"]             # Pat is never chosen by score
+    left = [u for u in res["unallocated"] if u["category"] == "left_for_queue_worker"]
+    assert [u["job"]["job_number"] for u in left] == [3, 4, 5] and all(u["left_for"] == "Pat" for u in left)
+    assert sum(u["category"] == "capacity_full" for u in res["unallocated"]) == 2   # more than Pat's day holds
+    pat_row = res["technicians"][1]
+    assert pat_row["from_queue"] and pat_row["queue_jobs"] == 3 and pat_row["jobs"] == 0
+
+
+def test_works_from_queue_still_takes_pinned_jobs():
+    ann = Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=5)
+    pat = Tech(id=2, name="Pat", streams=["main"], brands={"Breville": 3}, daily_capacity=5, from_queue=True)
+    res = allocate([job(1, preallocated_tech_id=2), job(2)], [ann, pat], RULES, RUN)
+    assert by_job(res)[1]["tech"] == "Pat" and by_job(res)[2]["tech"] == "Ann"
+
+
+def test_paid_hours_per_person():
+    from allocator.engine import load_techs
+
+    doc = {"technicians": [{"id": 1, "name": "Long", "paid_hours": 10, "bench_share": 0.5, "works_from_queue": True},
+                           {"id": 2, "name": "Std"}]}
+    long_day, std = load_techs(doc, {"unit": "bench_hours", "paid_hours": 8, "target_share": 0.75})
+    assert long_day.daily_capacity == 3.75 and long_day.from_queue and std.daily_capacity == 6.0

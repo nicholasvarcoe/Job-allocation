@@ -149,6 +149,8 @@ One entry per technician. The current file is a **draft generated from 120 days 
 | `bench_share` | Share of the paid day planned for Queue jobs on a bench. 1.0 = full-time bench. Used when `capacity.unit` is `bench_hours` |
 | `pace` | Bench hours the person logs on their Queue jobs against the fix-time table's hours for the same jobs. Under 1.00 is faster. A job's hours are multiplied by it |
 | `bench_hours` | Optional. Bench hours a day for this person, in place of paid hours x target share x `bench_share` |
+| `paid_hours` | Optional. This person's paid hours a day, when not the standard in `settings.yaml` |
+| `works_from_queue` | `true` = not given jobs. Everyone else is allocated first; the email lists what is left in Queue that fits this person's day. Jobs pinned to them (rework, already allocated in Business Manager) still go to them |
 | `works` | Working days |
 | `leave` | Date ranges away. `{from: 2026-12-21, to: 2027-01-04, note: annual leave}` |
 | `excludes` | Conditions for jobs this technician must not get |

@@ -50,13 +50,8 @@
   <div style="font-size:13px;color:{{ muted }};margin-bottom:16px;">Queue data as at {{ as_at }}. Proposal only. Nothing has been changed in Business Manager.</div>
 
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border-spacing:0;margin-bottom:20px;"><tr>
-    {% for value, name, note in [
-        (total, "Jobs in Queue", "Queue and Nes-Queue"),
-        (allocated, "Allocated", "to " ~ active_techs ~ " technicians"),
-        (capacity_full, "Over capacity", "stay in Queue today"),
-        (no_tech, "No qualified technician", "need a decision"),
-        (held, "Flagged", "review before allocating")] %}
-    <td width="20%" style="background:{{ soft }};border-left:4px solid {{ accent if loop.index <= 2 else line }};padding:10px 12px;">
+    {% for value, name, note in tiles %}
+    <td width="{{ (100 / tiles|length)|round|int }}%" style="background:{{ soft }};border-left:4px solid {{ accent if loop.index <= 2 else line }};padding:10px 12px;">
       <div style="font-size:26px;font-weight:bold;color:{{ ink }};">{{ value }}</div>
       <div style="font-size:13px;font-weight:bold;">{{ name }}</div>
       <div style="font-size:12px;color:{{ muted }};">{{ note }}</div>
@@ -99,11 +94,11 @@
     </tr>
     {% for t in techs %}
     <tr>
-      <td style="{{ td }}"><b>{{ t.name }}</b></td>
+      <td style="{{ td }}"><b>{{ t.name }}</b>{% if t.from_queue %}<br><span style="color:{{ muted }};font-size:12px;">works from the Queue</span>{% endif %}</td>
       <td style="{{ td }}">{{ t.stream_label }}</td>
       {% if has_activity %}<td style="{{ td }}white-space:nowrap;{% if t.check %}color:{{ warn }};font-weight:bold;{% endif %}">{{ t.last_active }}{% if t.check %} &middot; check{% endif %}</td>{% endif %}
       {% if hours_mode %}
-      <td style="{{ td }}text-align:right;">{{ t.job_list|length }}</td>
+      <td style="{{ td }}text-align:right;">{{ t.job_count }}</td>
       <td style="{{ td }}text-align:right;">{{ t.used }}</td>
       {% else %}
       <td style="{{ td }}text-align:right;">{{ t.carry }}</td>
@@ -136,6 +131,12 @@
   {% for t in techs if t.job_list %}
   <div style="font-size:15px;font-weight:bold;margin:0 0 2px 0;">{{ t.name }} <span style="font-weight:normal;color:{{ muted }};font-size:13px;">{{ t.job_list|length }} job{{ "" if t.job_list|length == 1 else "s" }}{% if hours_mode %}, {{ t.used }} of {{ t.capacity }} bench hours{% endif %}, in priority order</span></div>
   {{ job_table(t.job_list, "assigned") }}
+  {% endfor %}
+
+  {% for t in queue_workers if t.queue_list %}
+  <div style="font-size:18px;font-weight:bold;border-bottom:2px solid {{ accent }};padding-bottom:4px;margin:10px 0 12px 0;">Left in Queue for {{ t.name }}</div>
+  <div style="font-size:13px;color:{{ muted }};margin:0 0 6px 0;">{{ t.name }} works from the Queue and is not given jobs. Everyone else was allocated first. These {{ t.queue_list|length }} job{{ "" if t.queue_list|length == 1 else "s" }} are what is left that {{ t.name }} is set up for and that fit the day{% if hours_mode %} ({{ t.used }} of {{ t.capacity }} bench hours){% endif %}, highest priority first.</div>
+  {{ job_table(t.queue_list, "left") }}
   {% endfor %}
 
   {% if unallocated_no_tech or unallocated_capacity %}

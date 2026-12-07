@@ -10,6 +10,9 @@
 #   multiplied by it. Set to 1.00 where there are under 30 jobs or the bench log is not reliable.
 #   Bench work is credited to the technician assigned to the job, not the login that set the status.
 # bench_hours: optional. This person's bench hours a day for Queue jobs, used in place of the formula.
+# paid_hours: optional. This person's paid hours a day, when not the standard in settings.yaml.
+# works_from_queue: true = not given jobs. The others are allocated first, and the email lists what is left
+#   in Queue that fits this person's day. Jobs pinned to them (rework, already allocated) still go to them.
 # daily_capacity is still used when capacity.unit is jobs.
 # Not on this roster by decision: login 72 (Vanessa O) is administration. Her status changes, including
 # "BRC Stock Ready For Sale", are not technician output (Nick, 07/12/2026).
@@ -22,7 +25,8 @@ technicians:
     daily_capacity: 12
     bench_share: 1.0  # full-time bench
     pace: 0.65        # 272 jobs
-    bench_hours: 7.2  # He logs 7.2 bench hours a day now, above the 85% target (6.5). The target is not a cap, so his current level is kept
+    paid_hours: 10.4   # Nick, 07/12/2026: he normally works 50 to 54 hours a week. 52 / 5 days
+    works_from_queue: true   # Nick, 07/12/2026: everyone else is allocated first; Patrick works from what is left in Queue
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -34,7 +38,7 @@ technicians:
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
     daily_capacity: 7
-    bench_share: 1.0  # Nick, 07/12/2026: on the bench a lot
+    bench_share: 1.0  # Nick, 07/12/2026: on the bench a lot. Standard 7.6-hour weekday; his extra hours are Saturdays
     pace: 0.70        # 140 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}

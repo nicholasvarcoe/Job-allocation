@@ -39,10 +39,13 @@ class Tech:
     queue_status_id: int | None = None  # Phase 2: this technician's personal queue status
     bench_share: float = 1.0            # share of the paid day planned for Queue jobs on a bench (bench_hours unit)
     pace: float = 1.0                   # bench time against the team for the same work; under 1 is faster
+    from_queue: bool = False            # works from what is left in Queue; gets no jobs by score, only pinned ones
     # run state
     carry_over: float = 0
     assigned_units: float = 0
     assigned: list[dict] = field(default_factory=list)
+    queue_units: float = 0              # work left in Queue that fits this from_queue technician's day
+    queue_jobs: int = 0
 
     @property
     def remaining(self) -> float:
@@ -99,6 +102,8 @@ def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
         if pace <= 0:
             raise ConfigError(f"{t['name']}: pace must be above 0")
         hours = t.get("bench_hours")        # optional: this person's bench hours a day, in place of the formula
+        if hours is None and t.get("paid_hours") is not None:   # optional: a longer or shorter paid day than the standard
+            hours = float(t["paid_hours"]) * float((capacity or {}).get("target_share", 0.85)) * share
         if hours is not None and float(hours) < 0:
             raise ConfigError(f"{t['name']}: bench_hours cannot be negative")
         techs.append(Tech(
@@ -108,6 +113,7 @@ def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
                             else float(t.get("daily_capacity") or 0)),
             works=works, leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
             queue_status_id=t.get("queue_status_id"), bench_share=share, pace=pace if hours_mode else 1.0,
+            from_queue=bool(t.get("works_from_queue", False)),
         ))
     return techs
 
@@ -360,7 +366,7 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
     away = {}
     for t in techs:
         t.carry_over = float((carry_over or {}).get(t.id, 0))
-        t.assigned_units, t.assigned = 0, []
+        t.assigned_units, t.assigned, t.queue_units, t.queue_jobs = 0, [], 0, 0
         reason = availability(t, run_date)
         if not reason and t.id in (away_today or {}):     # reported away for this run only (for example Adam's reply)
             reason = (away_today or {})[t.id]
@@ -451,14 +457,17 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             unallocated.append({"job": job, "category": "no_eligible_technician", "reason": reason,
                                 "applied": applied + pin_notes + extra})
             continue
-        with_room = [t for t in eligible if t.remaining + overrun + EPS >= t.effort_for(job)]
+        pool = [t for t in eligible if not t.from_queue]          # technicians who are given jobs
+        with_room = [t for t in pool if t.remaining + overrun + EPS >= t.effort_for(job)]
         if not with_room:
+            reason = (f"{missed}All {len(pool)} qualified technician(s) are at daily capacity. Stays in Queue." if pool
+                      else f"{missed}Only a technician who works from the Queue qualifies. Stays in Queue.")
             unallocated.append({
-                "job": job, "category": "capacity_full",
-                "reason": f"{missed}All {len(eligible)} qualified technician(s) are at daily capacity. Stays in Queue.",
+                "job": job, "category": "capacity_full", "reason": reason,
+                "queue_worker_ids": [t.id for t in eligible if t.from_queue],
                 "applied": applied + pin_notes + [{
                     "rule": "capacity.daily_limit", "area": "capacity",
-                    "note": "Qualified technicians at daily capacity: " + ", ".join(t.name for t in eligible)}],
+                    "note": "Qualified technicians at daily capacity: " + (", ".join(t.name for t in pool) or "none")}],
             })
             continue
         candidates_log = []
@@ -476,6 +485,23 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             notes.append(_applied(r, r.get("note") or r.get("description") or r["id"], score=val, decisive=decisive))
         _commit(job, applied, by_id[best["tech_id"]], notes, candidates_log)
 
+    # Technicians who work from the Queue: mark the jobs left in Queue that fit their day, highest priority first.
+    for t in available:
+        if not t.from_queue:
+            continue
+        for u in unallocated:
+            effort = t.effort_for(u["job"])
+            if (u["category"] == "capacity_full" and t.id in u.get("queue_worker_ids", ())
+                    and t.remaining - t.queue_units + overrun + EPS >= effort):
+                t.queue_units += effort
+                t.queue_jobs += 1
+                u.update(category="left_for_queue_worker", left_for=t.name, left_for_id=t.id, effort=effort,
+                         reason=f"Left in Queue for {t.name}, who works from the Queue")
+                u["applied"] = u["applied"] + [{
+                    "rule": "capacity.works_from_queue", "area": "capacity",
+                    "note": f"{t.name} at {load(t.carry_over + t.assigned_units + t.queue_units)} of "
+                            f"{load(t.daily_capacity)} {what}, from the Queue"}]
+
     return {
         "run_date": run_date, "unit": unit,
         "assignments": assignments,
@@ -486,5 +512,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             "daily_capacity": t.daily_capacity, "carry_over": t.carry_over, "assigned_units": t.assigned_units,
             "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
             "bench_share": t.bench_share, "pace": t.pace, "works": t.works,
+            "from_queue": t.from_queue, "queue_units": t.queue_units, "queue_jobs": t.queue_jobs,
         } for t in techs],
     }

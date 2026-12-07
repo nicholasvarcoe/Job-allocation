@@ -85,7 +85,7 @@ def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
     here = [t for t in result["technicians"] if t["available"]]
     needed = sum(float(e["job"].get("effort") or 0) for e in result["assignments"] + result["unallocated"])
     rostered = sum(t["daily_capacity"] for t in here)
-    planned = sum(t["carry_over"] + t["assigned_units"] for t in here)
+    planned = sum(t["carry_over"] + t["assigned_units"] + t.get("queue_units", 0) for t in here)
     return {
         "needed": f"{needed:.1f}", "rostered": f"{rostered:.1f}", "planned": f"{planned:.1f}",
         "technicians": len(here), "full_time_equivalent": f"{needed / day:.1f}" if day else "",
@@ -138,6 +138,10 @@ def _job_view(entry: dict, fault_chars: int) -> dict:
     }
 
 
+def total_jobs(result: dict) -> int:
+    return len(result["assignments"]) + len(result["unallocated"]) + len(result["held"])
+
+
 def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     fault_chars = int((cfg_settings.get("email") or {}).get("fault_chars", 90))
     run_date: date = result["run_date"]
@@ -148,18 +152,30 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     by_tech: dict[int, list[dict]] = {}
     for a in result["assignments"]:
         by_tech.setdefault(a["tech_id"], []).append(_job_view(a, fault_chars))
+    left_by_tech: dict[int, list[dict]] = {}
+    for u in result["unallocated"]:
+        if u["category"] == "left_for_queue_worker":
+            left_by_tech.setdefault(u["left_for_id"], []).append(_job_view(u, fault_chars))
     techs = []
     for t in result["technicians"]:
         if not t["available"]:
             continue
-        used = t["carry_over"] + t["assigned_units"]
+        used = t["carry_over"] + t["assigned_units"] + t.get("queue_units", 0)
         pct = round(100 * used / t["daily_capacity"]) if t["daily_capacity"] else 0
         techs.append({**t, **_attendance(t["id"], last_activity, run_date, holidays, t.get("works")),
                       "used": num(used), "pct": min(pct, 100), "pct_label": pct,
                       "capacity": num(t["daily_capacity"]), "carry": num(t["carry_over"]),
                       "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
+                      "queue_list": left_by_tech.get(t["id"], []),
+                      "job_count": len(by_tech.get(t["id"], [])) + len(left_by_tech.get(t["id"], [])),
                       "stream_label": ", ".join(t["streams"])})
-    techs.sort(key=lambda t: (-len(t["job_list"]), t["name"]))
+    techs.sort(key=lambda t: (-t["job_count"], t["name"]))
+    queue_workers = [t for t in techs if t.get("from_queue")]
+    left = sum(len(t["queue_list"]) for t in queue_workers)
+    tiles = [(total_jobs(result), "Jobs in Queue", "Queue and Nes-Queue"),
+             (len(result["assignments"]), "Allocated", f"to {sum(1 for t in techs if t['job_list'])} technicians")]
+    if queue_workers:
+        tiles.append((left, "Left for " + " and ".join(t["name"] for t in queue_workers), "works from the Queue"))
     unalloc = [_job_view(u, fault_chars) | {"category": u["category"]} for u in result["unallocated"]]
     held_groups: dict[str, list[dict]] = {}
     for h in result["held"]:
@@ -175,6 +191,11 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
         "no_tech": sum(1 for u in unalloc if u["category"] == "no_eligible_technician"),
         "held": len(result["held"]),
         "techs": techs, "active_techs": sum(1 for t in techs if t["job_list"]),
+        "queue_workers": queue_workers, "left_for_queue": left,
+        "tiles": tiles + [
+            (sum(1 for u in unalloc if u["category"] == "capacity_full"), "Over capacity", "stay in Queue today"),
+            (sum(1 for u in unalloc if u["category"] == "no_eligible_technician"), "No qualified technician", "need a decision"),
+            (len(result["held"]), "Flagged", "review before allocating")],
         "unallocated_capacity": [u for u in unalloc if u["category"] == "capacity_full"],
         "unallocated_no_tech": [u for u in unalloc if u["category"] == "no_eligible_technician"],
         "held_groups": held_groups, "away": away,
@@ -195,8 +216,10 @@ def render_html(context: dict) -> str:
 
 def subject(context: dict, prefix: str) -> str:
     tag = f"[{context['label'].split(':')[0].strip()}] " if context.get("label") else ""
+    left = (f", {context['left_for_queue']} left for " + " and ".join(t["name"] for t in context["queue_workers"])
+            if context.get("queue_workers") else "")
     return (f"{tag}{prefix}: {context['day'][:3]} {context['run_date']} - "
-            f"{context['allocated']} of {context['total']} jobs allocated")
+            f"{context['allocated']} of {context['total']} jobs allocated{left}")
 
 
 def render_text(context: dict) -> str:
@@ -218,4 +241,7 @@ def render_text(context: dict) -> str:
         if t["job_list"]:
             lines.append(f"{t['name']} ({t['used']} of {t['capacity']}{unit}): "
                          + ", ".join(str(j["number"]) for j in t["job_list"]))
+        if t.get("queue_list"):
+            lines.append(f"{t['name']} works from the Queue. Left for {t['name']}: "
+                         + ", ".join(str(j["number"]) for j in t["queue_list"]))
     return "\n".join(lines)

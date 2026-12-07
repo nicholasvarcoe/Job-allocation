@@ -244,8 +244,8 @@ def colour(chart, line=False):
 
 
 def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable: set[str] | None = None,
-          notes: dict[str, str] | None = None):
-    unreliable, notes = unreliable or set(), notes or {}
+          notes: dict[str, str] | None = None, paid: dict[str, float] | None = None):
+    unreliable, notes, paid = unreliable or set(), notes or {}, paid or {}
     wb = Workbook()
     period = f"{a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}"
     n_days = len(a["workdays"])
@@ -367,7 +367,10 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         put(tc, i, 12, f'=IF(SUMIFS({rng("L")},{crit})=0,0,SUMIFS({rng("H")},{crit})/SUMIFS({rng("L")},{crit}))', "0")
         put(tc, i, 13, round(pace, 2) if pace else "n/a", "0.00")
         put(tc, i, 14, 1.0, "0%", F_INPUT, FILL_INPUT)
-        put(tc, i, 15, f"={PAID}*N{i}", "0.0")
+        put(tc, i, 15, f"={paid[t]}*N{i}" if t in paid else f"={PAID}*N{i}", "0.0")
+        if t in paid:
+            tc.cell(row=i, column=15).comment = Comment(
+                f"Uses {paid[t]:g} paid hours a day for this person (roster, paid_hours), not Summary B6.", "Analysis")
         put(tc, i, 16, f"=IF(O{i}=0,0,G{i}/O{i})", "0%")
         put(tc, i, 17, f"=IF(L{i}=0,0,O{i}*{TARGET}*60/L{i})", "0.0")
         put(tc, i, 18, f"=IF(C{i}=0,0,Q{i}/C{i}-1)", "0%")
@@ -688,7 +691,8 @@ def main():
     a = analyse(jobs, seq, names, settings.get("brand_aliases") or {}, accounts, statuses, to_date(args.start), to_date(args.end))
     unreliable = {t["name"] for t in roster["technicians"] if t.get("bench_log_reliable") is False}
     notes = {t["name"]: str(t["bench_note"]) for t in roster["technicians"] if t.get("bench_note")}
-    build(a, args.out, args.paid_hours, args.target_share, unreliable, notes)
+    paid = {t["name"]: float(t["paid_hours"]) for t in roster["technicians"] if t.get("paid_hours")}
+    build(a, args.out, args.paid_hours, args.target_share, unreliable, notes, paid)
     print(f"{args.out}: {a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}, {len(a['workdays'])} working days, "
           f"{len(a['tech_days'])} technician-days, {len(a['visits'])} bench visits")
 
