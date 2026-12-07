@@ -179,6 +179,17 @@ The clock starts on the day the job entered Queue. The email shows `TAT 1 DAY`, 
 
 A new rule *type* (a new kind of logic) is a small function in `src/allocator/engine.py`.
 
+## History extract (for fix times and back-testing)
+
+Two read-only queries in `queries/history/` pull 120 days of jobs and their status changes. They are run by hand, on request, not daily.
+
+| Query | One row per | Used for |
+|---|---|---|
+| `1_jobs.sql` | Job created in the last 120 days | Brand, model, account, technician, labour allowance |
+| `2_status_history.sql` | Status change on those jobs | Arrival, start on bench, parts and quote waits, completion |
+
+Save both results in one workbook, one sheet each, or as two CSV files in one folder. The loader that reads them is not built yet.
+
 ## Run log
 
 One folder per run in `runs/`, named by run id (`YYYYMMDD-HHMMSS`, Sydney time).
