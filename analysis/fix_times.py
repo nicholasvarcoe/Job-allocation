@@ -13,7 +13,11 @@ Method
   model and class first put on a bench in the period. It therefore covers the whole job: the first bench day and any
   later visit (repair after a quote is accepted, return from test, parts fitted).
   Class = warranty (charged to a manufacturer account in settings.yaml) or other.
+  Per-technician figures credit the work to the technician assigned to the job, not the login, because some logins
+  set the on-bench status for other people.
   A model with fewer than --min-jobs jobs falls back to its brand, then to the class average.
+  Pace (printed, per technician) = bench hours logged on the technician's Queue jobs in the period, divided by the
+  table's hours for the jobs they started in the period. Under 1.00 is faster than the team on the same work.
 """
 from __future__ import annotations
 
@@ -29,8 +33,10 @@ from bench_baseline import BENCH_QUOTE, BENCH_REPAIR, QUEUE, ROOT, load
 BENCH = (BENCH_REPAIR, BENCH_QUOTE)
 
 
-def measure(jobs, seq, warranty_accounts: set[str], aliases: dict, start: date, end: date):
-    """One record per bench visit on a Queue job in the period."""
+def measure(jobs, seq, warranty_accounts: set[str], aliases: dict, start: date, end: date, names: dict | None = None):
+    """One record per bench visit in the period. The work is credited to the technician assigned to the job
+    (when on the roster), else to the login that set the bench status."""
+    names = names or {}
     visits, starts, active = [], [], defaultdict(set)
     for j, v in seq.items():
         for t, _, u in v:
@@ -42,7 +48,9 @@ def measure(jobs, seq, warranty_accounts: set[str], aliases: dict, start: date, 
         key = dict(model=(job["ModelNumber"] or "").strip(), brand=aliases.get(brand, brand),
                    cls="warranty" if job["ChargeToCNTR"] in warranty_accounts else "other")
         first = next((t for t, s, _ in v[qi + 1:] if s in BENCH), None) if qi is not None else None
-        first_user = next((u for _, s, u in v[qi + 1:] if s in BENCH), None) if qi is not None else None
+        assigned = int(job.get("PrimaryAllocatedToCNTR") or 0)
+        who = lambda login: assigned if assigned in names else login  # noqa: E731  the job's technician, else the login
+        first_user = next((who(u) for _, s, u in v[qi + 1:] if s in BENCH), None) if qi is not None else None
         if first and start <= first.date() <= end and first.date().weekday() < 5:
             starts.append(dict(job=j, tech=first_user, **key))
         for i, (t, s, u) in enumerate(v):
@@ -52,7 +60,7 @@ def measure(jobs, seq, warranty_accounts: set[str], aliases: dict, start: date, 
             if t2.date() != t.date() or not (start <= t.date() <= end) or t.date().weekday() >= 5:
                 continue
             via_queue = qi is not None and i > qi
-            visits.append(dict(job=j, tech=u, day=t.date(), hours=(t2 - t).total_seconds() / 3600, via_queue=via_queue,
+            visits.append(dict(job=j, tech=who(u), day=t.date(), hours=(t2 - t).total_seconds() / 3600, via_queue=via_queue,
                                first_day=via_queue and first is not None and t.date() == first.date(), **key))
     return visits, starts, active
 
@@ -82,11 +90,6 @@ def expected(tbl: dict, model: str, brand: str, cls: str) -> float:
             or tbl["default"].get(cls) or 1.0)
 
 
-def first_day_table(visits, starts, min_jobs: int) -> dict:
-    """Same shape as table(), using first-bench-day hours only. Used for the like-for-like pace figure."""
-    return table([x for x in visits if x["first_day"]], starts, min_jobs)
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--jobs", required=True, type=Path)
@@ -110,7 +113,7 @@ def main():
     start = (datetime.strptime(args.start, "%Y-%m-%d").date() if args.start
              else end - timedelta(days=end.weekday()) - timedelta(weeks=4))
 
-    visits, starts, active = measure(jobs, seq, warranty, settings.get("brand_aliases") or {}, start, end)
+    visits, starts, active = measure(jobs, seq, warranty, settings.get("brand_aliases") or {}, start, end, names)
     tbl = table(visits, starts, args.min_jobs)
     days = sum(1 for i in range((end - start).days + 1) if (start + timedelta(days=i)).weekday() < 5)
     queue_hours = sum(x["hours"] for x in visits if x["via_queue"])
@@ -125,18 +128,15 @@ def main():
           f"{len(starts)} jobs, {queue_hours / len(starts):.2f} hours a job on average")
 
     # Per technician: figures behind `pace` and `bench_share` in the roster.
-    fd = first_day_table(visits, starts, args.min_jobs)
-    by_job_first = defaultdict(float)
-    for x in visits:
-        if x["first_day"]:
-            by_job_first[(x["job"], x["tech"])] += x["hours"]
+    # pace = bench hours logged on the technician's Queue jobs / the table's hours for the jobs they started.
+    # At pace 1.00 the table reproduces the technician's own starts per bench hour.
     act, exp, n = Counter(), Counter(), Counter()
+    for x in visits:
+        if x["via_queue"]:
+            act[x["tech"]] += x["hours"]
     for s in starts:
-        h = by_job_first.get((s["job"], s["tech"]))
-        if h:
-            act[s["tech"]] += h
-            exp[s["tech"]] += expected(fd, s["model"], s["brand"], s["cls"])
-            n[s["tech"]] += 1
+        exp[s["tech"]] += expected(tbl, s["model"], s["brand"], s["cls"])
+        n[s["tech"]] += 1
     bench, nonq, bench_days = Counter(), Counter(), defaultdict(set)
     for x in visits:
         bench[x["tech"]] += x["hours"]

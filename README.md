@@ -147,7 +147,7 @@ One entry per technician. The current file is a **draft generated from 120 days 
 | `brands` | Brand and level. 3 = main brand, 2 = regular, 1 = occasional. `"*": 1` = any brand |
 | `daily_capacity` | Jobs a day. Used when `capacity.unit` is `jobs` |
 | `bench_share` | Share of the paid day planned for Queue jobs on a bench. 1.0 = full-time bench. Used when `capacity.unit` is `bench_hours` |
-| `pace` | Bench time against the team for the same model and job class. Under 1.00 is faster. A job's hours are multiplied by it |
+| `pace` | Bench hours the person logs on their Queue jobs against the fix-time table's hours for the same jobs. Under 1.00 is faster. A job's hours are multiplied by it |
 | `bench_hours` | Optional. Bench hours a day for this person, in place of paid hours x target share x `bench_share` |
 | `works` | Working days |
 | `leave` | Date ranges away. `{from: 2026-12-21, to: 2027-01-04, note: annual leave}` |

@@ -81,6 +81,15 @@ def analyse(jobs, seq, names, aliases, accounts, statuses, start: date | None, e
                 if (start + timedelta(days=i)).weekday() < 5]
     name = lambda u: names.get(u, f"User {u}")  # noqa: E731
 
+    def worker(job_row, login):
+        """Who did the bench work: the technician assigned to the job when there is one, else the login.
+
+        Some logins set the on-bench status for other people (a senior technician handing out jobs, or a shared
+        login), so the login alone credits the work to the wrong person.
+        """
+        assigned = int(job_row.get("PrimaryAllocatedToCNTR") or 0)
+        return name(assigned if assigned in names else login)
+
     visits, flow, stock_moves, stock_other_users = [], [], defaultdict(set), 0
     for j, v in seq.items():
         job = jobs[j]
@@ -103,7 +112,7 @@ def analyse(jobs, seq, names, aliases, accounts, statuses, start: date | None, e
                     continue
                 kind = "Quote assessment" if s == BENCH_QUOTE else ("Stock preparation" if is_stock else "Repair")
                 visits.append(dict(job=j, card=job["CardNumber"], kind=kind,
-                                   t0=t, t1=t2, tech=name(u), mins=(t2 - t).total_seconds() / 60, final=s2 not in INTERIM,
+                                   t0=t, t1=t2, tech=worker(job, u), login=name(u), mins=(t2 - t).total_seconds() / 60, final=s2 not in INTERIM,
                                    next=statuses.get(s2, str(s2)), brand=brand, model=(job["ModelNumber"] or "").strip(),
                                    account=account, queue=queue))
         q = [(i, t) for i, (t, s, _) in enumerate(v) if s in QUEUE]
@@ -625,6 +634,9 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
 "Two rows do not record real bench time and are marked 'No' in Technicians column S: David L and Bailey F. Both set the bench "
         "status differently from the others and spend much of their time preparing stock for sale (Nick, 07/12/2026). Team bench hours "
         "and 'technicians needed' include only their logged time, so both are understated.",
+        "Bench work is credited to the technician assigned to the job, not the login that set the on-bench status. Scott P's login "
+        "starts jobs for Kyle B, Jesse J and JP R, and Glenn L worked under the David K login until 18/11/2026, so the login "
+        "alone credits their work to the wrong person. Stock preparation is still counted by login.",
         "Stock preparation counts as output (Nick, 07/12/2026): a machine moved to 'BRC Stock Ready For Sale' by a rostered technician. "
         f"Moves by people not on the roster ({a['stock_other_users']} in the period) are left out. Kyle B is new and still learning, "
         "so a slower pace is expected on that row.",
