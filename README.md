@@ -125,7 +125,7 @@ Queue statuses, account labels, brand aliases, capacity unit, email settings, pr
 |---|---|
 | `queue.statuses` | Business Manager status numbers that count as Queue, each with a `stream` (`main` or `nespresso`) |
 | `accounts` | Manufacturer charge-to account numbers and the label to show (De'Longhi 11451, Breville 21827, Nespresso 3075). A job on one of these is a warranty job |
-| `extended_warranty` | Extended warranty account numbers and labels (Square Trade 218157, account 10241, Brightside 8851). Square Trade and account 10241 pay a fixed price per job. These jobs get the tag `extended_warranty`, their own bench-hour estimates and their own line in the email. Queue order and who gets the job do not change |
+| `extended_warranty` | Extended warranty account numbers and labels (Square Trade 218157, Lumley 10241, Brightside 8851). Square Trade and Lumley pay a fixed price per job. These jobs get the tag `extended_warranty`, their own bench-hour estimates and their own line in the email. Queue order and who gets the job do not change |
 | `brand_aliases` | Misspelt manufacturer names and the name to use instead |
 | `business.public_holidays` | Dates left out of business-day counts and the attendance check |
 | `capacity.unit` | `bench_hours` (current) loads each technician by bench hours. `jobs` loads by `daily_capacity`, one unit a job |

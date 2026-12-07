@@ -69,7 +69,7 @@ derive:
     add_tags: [warranty]
     note: Warranty job (manufacturer account)
 
-  # Nick 07/12/2026: Square Trade, account 10241 and Brightside are extended warranty. The first two are a fixed price per job.
+  # Nick 07/12/2026: Square Trade, Lumley and Brightside are extended warranty. The first two are a fixed price per job.
   # The tag gives these jobs their own bench-hour estimates and their own line in the email. It changes no priority
   # and no eligibility: Queue order and who gets the job are as before.
   - id: warranty.extended_account

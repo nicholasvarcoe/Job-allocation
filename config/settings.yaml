@@ -26,7 +26,7 @@ accounts:                 # ChargeToCNTR -> label shown in the email and usable 
 
 extended_warranty:        # ChargeToCNTR -> label. Third-party extended warranty work. Confirmed by Nick 07/12/2026.
   218157: Square Trade    # Fixed price per job, straight fix
-  10241: Extended warranty (10241)   # Fixed price per job. Provider not yet named.
+  10241: Lumley           # Fixed price per job. Named by Nick 07/12/2026 from job 790463.
   8851: Brightside        # Claims raised by Harvey Norman stores. Assessed, then approved by Brightside. Fee basis not confirmed.
 
 brand_aliases:            # misspelt or duplicate manufacturer names in Business Manager -> the name to use

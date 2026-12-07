@@ -581,7 +581,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         xw = wb.create_sheet("ExtendedWarranty")
         xw["A1"] = "Extended warranty jobs: bench hours per job"
         xw["A1"].font = F_TITLE
-        note(xw, 2, f"{period}. Third-party extended warranty work (Nick, 07/12/2026). Square Trade and account 10241 pay a fixed price per "
+        note(xw, 2, f"{period}. Third-party extended warranty work (Nick, 07/12/2026). Square Trade and Lumley pay a fixed price per "
                     "job with no quote step, so bench hours per job set the return on each one. Brightside claims, raised by Harvey "
                     "Norman stores, are assessed and then approved before repair. Bench hours are formulas over "
                     "the BenchVisits sheet. Job counts are distinct jobs with a bench visit in the period and are not formulas.", span=8)
@@ -735,7 +735,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         "Stock preparation counts as output (Nick, 07/12/2026): a machine moved to 'BRC Stock Ready For Sale' by a rostered technician. "
         f"Moves by people not on the roster ({a['stock_other_users']} in the period) are left out. Kyle B is new and still learning, "
         "so a slower pace is expected on that row.",
-        "Extended warranty is third-party work (Nick, 07/12/2026): Square Trade and account 10241, both a fixed price per job "
+        "Extended warranty is third-party work (Nick, 07/12/2026): Square Trade and Lumley, both a fixed price per job "
         "with no quote step, and Brightside claims raised by Harvey Norman stores, which are assessed and approved before repair. "
         "It is not manufacturer warranty and not customer-quoted work, so it has its "
         "own sheet and its own rows on the Turnaround sheet.",
