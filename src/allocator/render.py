@@ -252,6 +252,15 @@ def render_html(context: dict) -> str:
     return env.get_template("proposal.html.j2").render(**context)
 
 
+def render_plain(context: dict) -> str:
+    """The same proposal with no styling: headings, paragraphs and lists only.
+
+    For mail systems that strip styling and tables, such as the Outlook connector."""
+    env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"),
+                      autoescape=select_autoescape(["html", "j2"]), trim_blocks=True, lstrip_blocks=True)
+    return env.get_template("proposal_plain.html.j2").render(**context)
+
+
 def subject(context: dict, prefix: str) -> str:
     tag = f"[{context['label'].split(':')[0].strip()}] " if context.get("label") else ""
     left = (f", {context['left_for_queue']} left for " + " and ".join(t["name"] for t in context["queue_workers"])

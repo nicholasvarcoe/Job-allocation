@@ -438,3 +438,20 @@ def test_technician_is_held_for_their_machines_while_one_waits():
         Tech(id=1, name="Scott", streams=["main"], brands={"Breville": 3, "Sunbeam": 3}, daily_capacity=1, families=["BES980"])],
         rules, RUN))
     assert got[1]["tech_id"] == 1
+
+
+def test_plain_layout_has_no_styling():
+    import re
+
+    from allocator import render
+
+    jobs = [job(700001, is_urgent=True, fault='Leaks & "hisses"'), job(700002), job(700003), job(700004), job(700005),
+            job(700006, age_days=90)]
+    result = allocate(jobs, techs(), RULES, RUN, {})
+    plain = render.render_plain(render.build_context(result, {}, {"label": "TEST: one", "as_at": datetime(2026, 12, 7, 6)}))
+    tags = set(re.findall(r"</?([a-zA-Z0-9]+)", plain))
+    assert tags <= {"p", "br", "b", "ul", "li", "h1", "h2", "h3", "hr"}       # what the Outlook connector accepts
+    assert not re.search(r"<[a-zA-Z0-9]+\s[^>]*>", plain) and "<!--" not in plain  # no attributes, no comments
+    for j in jobs:                                                              # every job is listed once
+        assert plain.count(f"<li><b>{j['job_number']}</b>") == 1
+    assert "Leaks &amp; &#34;hisses&#34;" in plain

@@ -89,6 +89,7 @@ Useful options:
 | `--date YYYY-MM-DD` | Build the proposal for another date |
 | `--out FILE` | Also save the email as an HTML file |
 | `--eml FILE` | Also save the email as an unsent draft. Open the `.eml` file in Outlook to check it or send it by hand |
+| `--plain-out FILE` | Also save a plain layout: headings and lists, no styling. Use it where the mail system strips styling, such as the Outlook connector |
 | `--label "DRY RUN"` | Put a banner on the email and a tag in the subject |
 | `--away "NAME, NAME"` | Leave these technicians out of this run only |
 | `--send` | Send the email. Without it, nothing is sent |

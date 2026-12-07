@@ -1,0 +1,98 @@
+{# Plain layout for mail systems that strip styling (for example the Outlook connector).
+   Only these tags, and no attributes: p, br, b, ul, li, h1-h3, hr. Same content as proposal.html.j2. #}
+{% macro job_line(j, mode) %}
+<li><b>{{ j.number }}</b>{% if j.urgent %} <b>URGENT</b>{% endif %}{% if j.tat %} <b>{{ j.tat }}</b>{% endif %} | {{ j.brand }}{% if j.model %} {{ j.model }}{% endif %}{% if j.hours %} | {{ j.hours }} bench h{% endif %} | {{ j.queue }}{% if j.account %}, {{ j.account }}{% endif %}
+{% if mode == "held" %} | in Queue since {{ j.entered }}{% else %}{% if j.age is not none %} | {{ j.age }} day{{ "" if j.age == 1 else "s" }} in Queue{% endif %} | priority {{ j.priority }}{% if j.priority_notes %} ({{ j.priority_notes }}){% endif %}{% endif %}
+{% if j.fault %}<br>Fault: {{ j.fault }}{% endif %}
+{% if mode == "assigned" and j.why %}<br>Why this technician: {{ j.why }}{% endif %}
+{% if mode == "unallocated" and j.reason %}<br>Reason: {{ j.reason }}{% endif %}
+</li>
+{% endmacro %}
+{% if label %}<p><b>{{ label }}</b></p>{% endif %}
+<h1>Job allocation proposal: {{ day }} {{ run_date }}</h1>
+<p>{{ business }}. Queue data as at {{ as_at }}. Proposal only. Nothing has been changed in Business Manager.</p>
+<ul>
+{% for value, name, note in tiles %}
+<li><b>{{ value }}</b> {{ name }} ({{ note }})</li>
+{% endfor %}
+</ul>
+{% if tat %}
+<p><b>Warranty turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
+{{ tat.jobs }} warranty job{{ "" if tat.jobs == 1 else "s" }} to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
+{% if tat.pressing %}{{ tat.pressing_allocated }} of those {{ tat.pressing }} {{ "is" if tat.pressing_allocated == 1 else "are" }} allocated today.{% endif %}</p>
+{% endif %}
+{% if bench %}
+<p><b>Bench hours.</b></p>
+<ul>
+{% for s in bench.sites %}
+<li><b>{{ s.name }}:</b> {{ s.jobs }} jobs need <b>{{ s.needed }}</b> bench hours at team pace, the work of {{ s.equivalent }} full-time bench technicians. {{ s.technicians }} technician{{ "" if s.technicians == 1 else "s" }} rostered with <b>{{ s.rostered }}</b> hours.
+{% if s.short %}The Queue is {{ s.gap }} hours more than the roster can do today.{% else %}That leaves {{ s.gap }} rostered hours with no Queue work.{% endif %} {{ s.allocated }} jobs allocated, {{ s.planned }} hours planned.</li>
+{% endfor %}
+</ul>
+<p>A full bench day is {{ bench.day }} hours ({{ bench.target_pct }}% of {{ bench.paid_hours }} paid hours).</p>
+{% if bench.kinds %}
+<p><b>By job type.</b></p>
+<ul>
+{% for k in bench.kinds %}
+<li>{{ k.name }}: {{ k.jobs }} job{{ "" if k.jobs == 1 else "s" }}, {{ k.needed }} bench hours needed, {{ k.allocated }} allocated</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+<h2>Load by technician</h2>
+<ul>
+{% for t in techs %}
+<li><b>{{ t.name }}</b> ({{ t.site_label }}): {{ t.job_count }} job{{ "" if t.job_count == 1 else "s" }}, {% if hours_mode %}{{ t.used }} of {{ t.capacity }} bench hours ({{ t.pct_label }}%){% else %}{{ t.carry }} carried over, {{ t.new }} new, capacity {{ t.capacity }} ({{ t.pct_label }}%){% endif %}{% if t.from_queue %}, works from the Queue{% endif %}{% if has_activity %}. Last active {{ t.last_active }}{% if t.check %} <b>(check)</b>{% endif %}{% endif %}</li>
+{% endfor %}
+</ul>
+<p><b>Who is in today.</b> This proposal assumes all {{ techs|length }} technicians above are in.
+{% if to_check %}Check {{ to_check|length }}: {% for t in to_check %}{{ t.name }} ({{ t.note }}){{ "; " if not loop.last else "." }}{% endfor %}{% endif %}
+{% if away %}Already left out: {% for t in away %}{{ t.name }} ({{ t.unavailable_reason }}){{ "; " if not loop.last else "." }}{% endfor %}{% endif %} Reply with the names of anyone who is away and the proposal will be re-run without them.</p>
+<hr>
+<h2>Proposed allocation</h2>
+{% for t in techs if t.job_list %}
+<h3>{{ t.name }}: {{ t.job_list|length }} job{{ "" if t.job_list|length == 1 else "s" }}{% if hours_mode %}, {{ t.used }} of {{ t.capacity }} bench hours{% endif %}, in priority order</h3>
+<ul>
+{% for j in t.job_list %}{{ job_line(j, "assigned") }}{% endfor %}
+</ul>
+{% endfor %}
+{% for t in queue_workers if t.queue_list %}
+<hr>
+<h2>Left in Queue for {{ t.name }}</h2>
+<p>{{ t.name }} works from the Queue and is not given jobs. Everyone else was allocated first. These {{ t.queue_list|length }} job{{ "" if t.queue_list|length == 1 else "s" }} are what is left that {{ t.name }} is set up for and that fit the day{% if hours_mode %} ({{ t.used }} of {{ t.capacity }} bench hours){% endif %}, highest priority first.</p>
+<ul>
+{% for j in t.queue_list %}{{ job_line(j, "left") }}{% endfor %}
+</ul>
+{% endfor %}
+{% if unallocated_no_tech or unallocated_capacity %}
+<hr>
+<h2>Not allocated</h2>
+{% endif %}
+{% if unallocated_no_tech %}
+<h3>No qualified technician: {{ unallocated_no_tech|length }} job{{ "" if unallocated_no_tech|length == 1 else "s" }}</h3>
+<ul>
+{% for j in unallocated_no_tech %}{{ job_line(j, "unallocated") }}{% endfor %}
+</ul>
+{% endif %}
+{% if unallocated_capacity %}
+<h3>Over capacity today: {{ unallocated_capacity|length }} job{{ "" if unallocated_capacity|length == 1 else "s" }}, highest priority first</h3>
+<ul>
+{% for j in unallocated_capacity %}{{ job_line(j, "unallocated") }}{% endfor %}
+</ul>
+{% endif %}
+{% if held_groups %}
+<hr>
+<h2>Flagged for review</h2>
+{% for reason, jobs in held_groups.items() %}
+<h3>{{ reason }}: {{ jobs|length }} job{{ "" if jobs|length == 1 else "s" }}</h3>
+<ul>
+{% for j in jobs %}{{ job_line(j, "held") }}{% endfor %}
+</ul>
+{% endfor %}
+{% endif %}
+{% if away %}
+<p><b>Not available today:</b> {% for t in away %}{{ t.name }} ({{ t.unavailable_reason }}){{ "; " if not loop.last }}{% endfor %}</p>
+{% endif %}
+<hr>
+<p>{% if placeholder_rules %}Rules, skills and capacities are first drafts and have not been confirmed by Adam.<br>{% endif %}
+Run {{ run_id }} | config {{ fingerprint }} | source {{ source }} | "Days in Queue" is calendar days since the job entered Queue, which is the day the machine arrived. Warranty turnaround counts business days from the same date.{% if hours_mode %} "Bench h" is the bench time a job of that model usually takes over its whole life, including a later repair after a quote. Each technician's hours are adjusted for their own pace.{% endif %}</p>

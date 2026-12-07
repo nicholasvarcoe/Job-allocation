@@ -69,6 +69,9 @@ def _run(args) -> int:
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(html, encoding="utf-8")
+    if args.plain_out:
+        Path(args.plain_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.plain_out).write_text(render.render_plain(context), encoding="utf-8")
     if args.eml:
         Path(args.eml).parent.mkdir(parents=True, exist_ok=True)
         draft = mailer.build_draft(email_cfg, subject, html, render.render_text(context))
@@ -119,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--date", help="run date YYYY-MM-DD (default: today, Sydney time)")
     r.add_argument("--send", action="store_true", help="email the proposal (default: do not send)")
     r.add_argument("--out", help="also save the HTML to this file")
+    r.add_argument("--plain-out", help="also save a plain layout (no styling) for mail systems that strip it")
     r.add_argument("--eml", help="also save the email as an unsent draft (.eml) that opens in Outlook")
     r.add_argument("--log-dir", help="run log folder (overrides run_log.dir)")
     r.add_argument("--label", help="banner text, e.g. 'DRY RUN'")
