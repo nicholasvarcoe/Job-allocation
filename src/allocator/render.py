@@ -75,10 +75,31 @@ def _tat_summary(result: dict) -> dict | None:
     }
 
 
+def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
+    """Bench hours the Queue needs against bench hours rostered. Only when capacity is counted in bench hours."""
+    if result.get("unit") != "bench_hours":
+        return None
+    day = float(capacity_cfg.get("paid_hours", 7.6)) * float(capacity_cfg.get("target_share", 0.85))
+    here = [t for t in result["technicians"] if t["available"]]
+    needed = sum(float(e["job"].get("effort") or 0) for e in result["assignments"] + result["unallocated"])
+    rostered = sum(t["daily_capacity"] for t in here)
+    planned = sum(t["carry_over"] + t["assigned_units"] for t in here)
+    return {
+        "needed": f"{needed:.1f}", "rostered": f"{rostered:.1f}", "planned": f"{planned:.1f}",
+        "technicians": len(here), "full_time_equivalent": f"{needed / day:.1f}" if day else "",
+        "rostered_equivalent": f"{rostered / day:.1f}" if day else "",
+        "planned_pct": round(100 * planned / rostered) if rostered else 0,
+        "short": needed > rostered, "gap": f"{abs(needed - rostered):.1f}",
+        "paid_hours": f"{float(capacity_cfg.get('paid_hours', 7.6)):g}",
+        "target_pct": round(100 * float(capacity_cfg.get("target_share", 0.85))), "day": f"{day:.1f}",
+    }
+
+
 def _job_view(entry: dict, fault_chars: int) -> dict:
     j = entry["job"]
     fault = " ".join((j.get("fault") or "").split())
     return {
+        "hours": f"{float(j['effort']):.1f}" if j.get("effort_basis") else "",
         "number": j["job_number"], "queue": j["status"], "brand": j.get("brand") or "No brand",
         "model": j.get("model") or "", "account": j.get("account") or "",
         "age": j.get("age_days"), "entered": fmt_date(j.get("queue_entered")),
@@ -94,6 +115,8 @@ def _job_view(entry: dict, fault_chars: int) -> dict:
 def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     fault_chars = int((cfg_settings.get("email") or {}).get("fault_chars", 90))
     run_date: date = result["run_date"]
+    hours_mode = result.get("unit") == "bench_hours"
+    num = (lambda x: f"{float(x):.1f}") if hours_mode else fmt_num
     by_tech: dict[int, list[dict]] = {}
     for a in result["assignments"]:
         by_tech.setdefault(a["tech_id"], []).append(_job_view(a, fault_chars))
@@ -103,9 +126,9 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
             continue
         used = t["carry_over"] + t["assigned_units"]
         pct = round(100 * used / t["daily_capacity"]) if t["daily_capacity"] else 0
-        techs.append({**t, "used": fmt_num(used), "pct": min(pct, 100), "pct_label": pct,
-                      "capacity": fmt_num(t["daily_capacity"]), "carry": fmt_num(t["carry_over"]),
-                      "new": fmt_num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
+        techs.append({**t, "used": num(used), "pct": min(pct, 100), "pct_label": pct,
+                      "capacity": num(t["daily_capacity"]), "carry": num(t["carry_over"]),
+                      "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
                       "stream_label": ", ".join(t["streams"])})
     techs.sort(key=lambda t: (-len(t["job_list"]), t["name"]))
     unalloc = [_job_view(u, fault_chars) | {"category": u["category"]} for u in result["unallocated"]]
@@ -127,6 +150,7 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
         "unallocated_no_tech": [u for u in unalloc if u["category"] == "no_eligible_technician"],
         "held_groups": held_groups, "away": away,
         "tat": _tat_summary(result),
+        "hours_mode": hours_mode, "bench": _bench_summary(result, cfg_settings.get("capacity") or {}),
         "run_id": meta.get("run_id"), "fingerprint": meta.get("fingerprint"), "source": meta.get("source"),
         "placeholder_rules": meta.get("placeholder_rules", True),
     }
@@ -151,8 +175,13 @@ def render_text(context: dict) -> str:
              f"Flagged for review: {context['held']}.",
              *([f"Warranty turnaround: {context['tat']['pressing']} job(s) at or near the target, "
                 f"{context['tat']['pressing_allocated']} allocated today."] if context.get("tat") else []), "",
+             *([f"Bench hours: the Queue needs {context['bench']['needed']}; {context['bench']['technicians']} technicians "
+                f"are rostered with {context['bench']['rostered']}; {context['bench']['planned']} planned."]
+               if context.get("bench") else []),
              "Proposal only. Nothing has been changed in Business Manager.", ""]
+    unit = " bench hours" if context.get("hours_mode") else ""
     for t in context["techs"]:
         if t["job_list"]:
-            lines.append(f"{t['name']} ({t['used']} of {t['capacity']}): " + ", ".join(str(j["number"]) for j in t["job_list"]))
+            lines.append(f"{t['name']} ({t['used']} of {t['capacity']}{unit}): "
+                         + ", ".join(str(j["number"]) for j in t["job_list"]))
     return "\n".join(lines)

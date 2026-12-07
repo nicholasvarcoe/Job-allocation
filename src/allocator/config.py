@@ -8,7 +8,8 @@ from typing import Any
 
 import yaml
 
-from .engine import ConfigError, Tech, load_techs, validate_rules
+from .effort import FixTimes
+from .engine import UNITS, ConfigError, Tech, load_techs, validate_rules
 
 FILES = ("settings.yaml", "technicians.yaml", "rules.yaml")
 
@@ -22,7 +23,21 @@ class Config:
     fingerprint: str
 
     def techs(self) -> list[Tech]:
-        return load_techs(self.technicians_doc)
+        return load_techs(self.technicians_doc, self.capacity)
+
+    @property
+    def capacity(self) -> dict[str, Any]:
+        return self.settings.get("capacity") or {}
+
+    @property
+    def unit(self) -> str:
+        return self.capacity.get("unit", "jobs")
+
+    def effort_model(self) -> FixTimes | None:
+        """The fix-time table, when capacity is counted in bench hours."""
+        if self.unit != "bench_hours":
+            return None
+        return FixTimes.from_file(self.dir / self.capacity.get("fix_times", "fix_times.yaml"))
 
     @property
     def timezone(self) -> str:
@@ -49,8 +64,9 @@ def load(config_dir: str | Path) -> Config:
     if missing:
         raise ConfigError(f"Missing config file(s) in {d}: {', '.join(missing)}")
     digest = hashlib.sha256()
-    for f in FILES:
-        digest.update((d / f).read_bytes())
+    for f in FILES + ("fix_times.yaml",):
+        if (d / f).exists():
+            digest.update((d / f).read_bytes())
     settings = _read(d / "settings.yaml")
     local = d / "settings.local.yaml"  # machine-specific values (recipients, mail server). Not in git.
     if local.exists():
@@ -70,6 +86,9 @@ def check(cfg: Config) -> list[str]:
         if not {"name", "stream"} <= set(meta or {}):
             raise ConfigError(f"settings.yaml: queue status {sid} needs a name and a stream")
     validate_rules(cfg.rules)
+    if cfg.unit not in UNITS:
+        raise ConfigError(f"settings.yaml: capacity.unit must be one of {list(UNITS)}, not '{cfg.unit}'")
+    cfg.effort_model()
     techs = cfg.techs()
     warnings = []
     streams = {m["stream"] for m in statuses.values()}

@@ -7,15 +7,16 @@ Phase 1, as at 07/12/2026. Dry run: `samples/proposal_2026-12-07.html`.
 | Measure | Result |
 |---|---|
 | Jobs in Queue and Nes-Queue | 133 |
-| Allocated | 59, to 17 technicians |
-| Over capacity, stay in Queue | 47 |
+| Allocated | 59, to 16 technicians |
+| Over capacity, stay in Queue | 46 (plus 1 with no qualified technician) |
 | Flagged for review | 27 (26 stale, 1 handling instruction) |
 | Sent back to a previous technician | 11 (7 rework, 4 already allocated in Business Manager) |
 | Warranty jobs to allocate | 61. None overdue, 3 due today, 1 with one day left. All 4 allocated |
-| By queue | Main 47 of 66 allocated. Nespresso 12 of 40 |
+| By queue | Main 42 of 66 allocated. Nespresso 17 of 40 |
+| Bench hours | The 106 allocatable jobs need 116 bench hours. 17 technicians are rostered with 67. The proposal plans 64 |
 | Database writes | 0 |
 
-Every enabled technician ends the run at 100% of drafted capacity. The drafted capacities add to 59 jobs a day against 106 current jobs, so capacity, not skill, is what limits the proposal.
+Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6.5 hours: 85% of 7.6 paid hours. The roster assumes all 17 enabled technicians are in. Over 02/11 to 04/12/2026 an average of 10.9 logged work on a given day, so leave must be entered in `technicians.yaml` or the proposal will load people who are away.
 
 ## Facts confirmed from the data
 
@@ -45,7 +46,12 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 | 9 | Priority points: urgent 50, repeat repair 30, warranty turnaround 10 rising to 45 at the target, other jobs 3 a day in Queue up to 30 | Placeholders for Adam |
 | 9a | A warranty job is any job charged to De'Longhi, Breville or Nespresso (confirmed by Nick). Target is 5 business days, arrival to repair completed (confirmed by Nick) | An in-warranty job booked under a private customer is not treated as warranty |
 | 9b | The turnaround clock starts the day the job entered Queue | Right for 104 of 107 live jobs. A job that sat in another status after arriving shows fewer days than it has really had |
-| 10 | One job uses one unit of capacity | No allowance yet for long jobs |
+| 10 | A job uses the bench hours measured for its model and class (warranty or other), 02/11 to 04/12/2026. Model when 15 or more jobs, else brand, else the class average (0.89 hours warranty, 1.28 other) | 34 of 133 jobs today matched a model, 85 a brand, 14 the average. A brand average hides big differences: a BES980 takes 3.1 hours, a BES870 0.5 to 0.75 |
+| 10a | A job's hours cover its whole life (first bench day plus later visits) and are charged on the day it is allocated | Right over a run of days. On one day it overstates quote jobs just allocated and ignores accepted quotes waiting. A carry-over query would fix this |
+| 10b | `pace` = a technician's first-day bench time against the team for the same model and class. David L and Bailey F are set to 1.00 because their bench logs are not reliable | A slow pace can be job mix the model lookup does not catch. Hong D is 1.65 |
+| 10c | `bench_share`: 0.5 for David L and Bailey F (Nick). DRAFTS from data: Brian Z 0.4, Khan Q and Saud A 0.6 (stock jobs), Kyle B 0.5 (learning). Glenn L, Jasper N, Anita S, Jesse J and David K are held near their old job counts because they logged little or no Queue work | Each draft changes how many jobs that person gets. Nick or Adam to confirm |
+| 10d | Patrick H and Scott P log more than the 85% target now. Their bench hours are kept at the current level (7.2 and 6.6) | The target would otherwise cut the busiest benches |
+| 10e | Saud A does not work Fridays (no activity on any Friday in the period) | Confirm |
 | 11 | Carry-over is zero | Correct until technician queue statuses exist in Phase 2 |
 | 12 | The proposal is for the run date, built from whatever is in Queue at 6:00am | Jobs checked in later that day wait for the next run |
 

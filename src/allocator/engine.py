@@ -37,6 +37,8 @@ class Tech:
     leave: list[dict] = field(default_factory=list)
     excludes: list[dict] = field(default_factory=list)
     queue_status_id: int | None = None  # Phase 2: this technician's personal queue status
+    bench_share: float = 1.0            # share of the paid day planned for Queue jobs on a bench (bench_hours unit)
+    pace: float = 1.0                   # bench time against the team for the same work; under 1 is faster
     # run state
     carry_over: float = 0
     assigned_units: float = 0
@@ -50,6 +52,10 @@ class Tech:
     def utilisation(self) -> float:
         return (self.carry_over + self.assigned_units) / self.daily_capacity if self.daily_capacity else 1.0
 
+    def effort_for(self, job: dict) -> float:
+        """Capacity units this job uses for this technician: the job's effort, scaled by the technician's pace."""
+        return float(job.get("effort") or 1) * self.pace
+
     def brand_level(self, brand: str | None) -> int:
         if brand is None:
             return 0
@@ -59,7 +65,23 @@ class Tech:
         return int(self.brands.get("*", 0))
 
 
-def load_techs(doc: dict) -> list[Tech]:
+UNITS = ("jobs", "bench_hours")
+EPS = 1e-9          # hours are fractions; this keeps rounding from refusing a job that fits exactly
+
+
+def bench_day_hours(capacity: dict | None) -> float:
+    """Bench hours planned for a full-time bench technician: paid hours x target share on a bench."""
+    c = capacity or {}
+    return float(c.get("paid_hours", 7.6)) * float(c.get("target_share", 0.85))
+
+
+def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
+    """capacity is the 'capacity' block of settings.yaml. With unit bench_hours, daily capacity is
+    paid_hours x target_share x the technician's bench_share, and pace applies. With unit jobs, daily_capacity is used."""
+    unit = (capacity or {}).get("unit", "jobs")
+    if unit not in UNITS:
+        raise ConfigError(f"settings.yaml: capacity.unit must be one of {list(UNITS)}, not '{unit}'")
+    hours_mode, day_hours = unit == "bench_hours", bench_day_hours(capacity)
     techs, seen = [], set()
     for t in (doc or {}).get("technicians", []):
         if "id" not in t or "name" not in t:
@@ -71,12 +93,21 @@ def load_techs(doc: dict) -> list[Tech]:
         bad = [d for d in works if d not in WEEKDAYS]
         if bad:
             raise ConfigError(f"{t['name']}: unknown working day(s) {bad}")
+        share, pace = float(t.get("bench_share", 1.0)), float(t.get("pace", 1.0))
+        if not 0 <= share <= 1:
+            raise ConfigError(f"{t['name']}: bench_share must be between 0 and 1")
+        if pace <= 0:
+            raise ConfigError(f"{t['name']}: pace must be above 0")
+        hours = t.get("bench_hours")        # optional: this person's bench hours a day, in place of the formula
+        if hours is not None and float(hours) < 0:
+            raise ConfigError(f"{t['name']}: bench_hours cannot be negative")
         techs.append(Tech(
             id=int(t["id"]), name=str(t["name"]), enabled=bool(t.get("enabled", True)),
             streams=list(t.get("streams") or []), brands=dict(t.get("brands") or {}),
-            daily_capacity=float(t.get("daily_capacity") or 0), works=works,
-            leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
-            queue_status_id=t.get("queue_status_id"),
+            daily_capacity=(round(float(hours) if hours is not None else day_hours * share, 2) if hours_mode
+                            else float(t.get("daily_capacity") or 0)),
+            works=works, leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
+            queue_status_id=t.get("queue_status_id"), bench_share=share, pace=pace if hours_mode else 1.0,
         ))
     return techs
 
@@ -293,8 +324,14 @@ def validate_rules(doc: dict) -> None:
 # ---------------------------------------------------------------- the run
 
 def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: date,
-             carry_over: dict[int, float] | None = None) -> dict:
+             carry_over: dict[int, float] | None = None, unit: str = "jobs", effort_model: Any = None,
+             overrun: float = 0.0) -> dict:
+    """unit: 'jobs' or 'bench_hours'. effort_model: object with hours(job) -> (hours, basis); it sets the effort of
+    any job a derive rule has not. overrun: capacity units the last job of the day may run over."""
     validate_rules(rules_doc)
+    hours_mode = unit == "bench_hours"
+    load = (lambda x: f"{x:.1f}") if hours_mode else (lambda x: f"{x:g}")
+    what = "bench hours" if hours_mode else "for the day"
     derive, hold, priority = (_rules(rules_doc, s) for s in ("derive", "hold", "priority"))
     elig, pins, scores = (_rules(rules_doc, s) for s in ("eligibility", "pin", "score"))
     by_id = {t.id: t for t in techs}
@@ -311,6 +348,10 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
     held, queue = [], []
     for job in jobs:
         applied = apply_derive(job, derive)
+        if job.get("effort") is None:
+            if effort_model is None:
+                raise ConfigError("Jobs have no effort. Set capacity.fix_times in settings.yaml or use capacity.unit: jobs")
+            job["effort"], job["effort_basis"] = effort_model.hours(job)
         holds = apply_hold(job, hold)
         if holds:
             held.append({"job": job, "applied": applied + holds, "reason": holds[0]["note"]})
@@ -324,12 +365,12 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
     assignments, unallocated = [], []
 
     def _commit(job, applied, tech, notes, candidates):
-        effort = float(job.get("effort") or 1)
+        effort = tech.effort_for(job)
         tech.assigned_units += effort
         tech.assigned.append(job)
         notes = notes + [{
             "rule": "capacity.daily_limit", "area": "capacity",
-            "note": f"{tech.name} at {tech.carry_over + tech.assigned_units:g} of {tech.daily_capacity:g} for the day"}]
+            "note": f"{tech.name} at {load(tech.carry_over + tech.assigned_units)} of {load(tech.daily_capacity)} {what}"}]
         assignments.append({"job": job, "tech_id": tech.id, "tech": tech.name, "effort": effort,
                             "applied": applied + notes, "candidates": candidates})
 
@@ -337,7 +378,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
     # technician's capacity first, highest priority first.
     pending = []
     for job, applied in queue:
-        effort = float(job.get("effort") or 1)
         eligible, rejected = [], {}
         for t in available:
             ok = True
@@ -365,7 +405,7 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
                 pin_notes.append(_applied(r, f"{why}, but {name} is {away[tid]}"))
             elif target not in eligible and not r.get("ignore_eligibility", False):
                 pin_notes.append(_applied(r, f"{why}, but {name} is not set up for this job"))
-            elif target.remaining + overflow < effort:
+            elif target.remaining + overflow + overrun + EPS < target.effort_for(job):
                 pin_notes.append(_applied(r, f"{why}, but {name} is at capacity"))
             else:
                 chosen = target
@@ -378,7 +418,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
 
     # Pass 2: everything else, highest priority first, chosen by score.
     for job, applied, eligible, rejected, pin_notes in pending:
-        effort = float(job.get("effort") or 1)
         missed = (pin_notes[0]["note"] + ". ") if pin_notes else ""
         if not eligible:
             top = max(rejected.values(), key=lambda x: len(x["techs"])) if rejected else None
@@ -389,7 +428,7 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             unallocated.append({"job": job, "category": "no_eligible_technician", "reason": reason,
                                 "applied": applied + pin_notes + extra})
             continue
-        with_room = [t for t in eligible if t.remaining >= effort]
+        with_room = [t for t in eligible if t.remaining + overrun + EPS >= t.effort_for(job)]
         if not with_room:
             unallocated.append({
                 "job": job, "category": "capacity_full",
@@ -415,7 +454,7 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
         _commit(job, applied, by_id[best["tech_id"]], notes, candidates_log)
 
     return {
-        "run_date": run_date,
+        "run_date": run_date, "unit": unit,
         "assignments": assignments,
         "unallocated": unallocated,
         "held": held,
@@ -423,5 +462,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             "id": t.id, "name": t.name, "available": t.id not in away, "unavailable_reason": away.get(t.id),
             "daily_capacity": t.daily_capacity, "carry_over": t.carry_over, "assigned_units": t.assigned_units,
             "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
+            "bench_share": t.bench_share, "pace": t.pace,
         } for t in techs],
     }

@@ -129,7 +129,9 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
     statuses = {int(k): v for k, v in settings["queue"]["statuses"].items()}
     accounts = {int(k): v for k, v in (settings.get("accounts") or {}).items()}
     aliases = {str(k).casefold(): v for k, v in (settings.get("brand_aliases") or {}).items()}
-    default_effort = float((settings.get("capacity") or {}).get("default_effort", 1))
+    capacity = settings.get("capacity") or {}
+    # In bench hours the effort comes from the fix-time table after the derive rules have run (engine.allocate).
+    default_effort = None if capacity.get("unit") == "bench_hours" else float(capacity.get("default_effort", 1))
     holidays = holiday_set((settings.get("business") or {}).get("public_holidays"))
     scrub = redact if (settings.get("privacy") or {}).get("redact_contact_details", True) else (lambda t: t)
 

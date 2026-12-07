@@ -102,7 +102,11 @@ Queue statuses, account labels, brand aliases, capacity unit, email settings, pr
 | `queue.statuses` | Business Manager status numbers that count as Queue, each with a `stream` (`main` or `nespresso`) |
 | `accounts` | Charge-to account numbers and the label to show (De'Longhi 11451, Breville 21827, Nespresso 3075) |
 | `brand_aliases` | Misspelt manufacturer names and the name to use instead |
-| `capacity.default_effort` | Capacity units one job uses, unless a rule sets `effort` |
+| `capacity.unit` | `bench_hours` (current) loads each technician by bench hours. `jobs` loads by `daily_capacity`, one unit a job |
+| `capacity.paid_hours`, `capacity.target_share` | A full bench day = paid hours x target share (7.6 x 85% = 6.5 hours). Confirmed by Nick 07/12/2026 |
+| `capacity.fix_times` | File with the bench hours a job is expected to use, by model and job class. See "Capacity in bench hours" |
+| `capacity.overrun` | Bench hours the last job of the day may run past a technician's capacity |
+| `capacity.default_effort` | Unit `jobs` only: capacity units one job uses, unless a rule sets `effort` |
 | `privacy.redact_contact_details` | Strips emails, phone numbers and pasted contact blocks from fault text |
 | `email.fault_chars` | Characters of fault text shown per job |
 
@@ -116,7 +120,10 @@ One entry per technician. The current file is a **draft generated from 120 days 
 | `enabled` | `false` = never allocated |
 | `streams` | Queues the technician works: `main`, `nespresso` |
 | `brands` | Brand and level. 3 = main brand, 2 = regular, 1 = occasional. `"*": 1` = any brand |
-| `daily_capacity` | Jobs a day (in `capacity.unit`) |
+| `daily_capacity` | Jobs a day. Used when `capacity.unit` is `jobs` |
+| `bench_share` | Share of the paid day planned for Queue jobs on a bench. 1.0 = full-time bench. Used when `capacity.unit` is `bench_hours` |
+| `pace` | Bench time against the team for the same model and job class. Under 1.00 is faster. A job's hours are multiplied by it |
+| `bench_hours` | Optional. Bench hours a day for this person, in place of paid hours x target share x `bench_share` |
 | `works` | Working days |
 | `leave` | Date ranges away. `{from: 2026-12-21, to: 2027-01-04, note: annual leave}` |
 | `excludes` | Conditions for jobs this technician must not get |
@@ -141,7 +148,28 @@ Six sections, applied in this order. Every rule has an `id`, an `area` and `enab
 | `pin` | Sends a job straight to one technician | continuity |
 | `score` | Chooses between eligible technicians | skills and brand, balance |
 
-Capacity is always enforced from `daily_capacity`. Pinned jobs (already allocated in Business Manager, or rework) claim their technician's capacity first.
+Capacity is always enforced. Pinned jobs (already allocated in Business Manager, or rework) claim their technician's capacity first.
+
+### Capacity in bench hours
+
+With `capacity.unit: bench_hours` the allocator fills each technician's bench hours, not a job count.
+
+| Item | How it is set |
+|---|---|
+| Technician's bench hours | `paid_hours` x `target_share` x `bench_share`, or `bench_hours` when given |
+| Job's bench hours | Looked up in `config/fix_times.yaml`: model, then brand, then the class average. Class is warranty or other |
+| Hours charged to the technician | Job's bench hours x the technician's `pace` |
+| Email | Shows bench hours the Queue needs against bench hours rostered, and hours planned per technician |
+
+A job's hours cover its whole life on the bench: the first day and any later visit (repair after a quote is accepted, return from test). The allocator cannot see follow-on work waiting with each technician, so it charges the whole job on the day it is allocated. Over a run of days the two come to the same total.
+
+Rebuild the fix-time table from a fresh history extract:
+
+```bash
+python analysis/fix_times.py --jobs jobs.csv --status status_history.csv
+```
+
+It writes `config/fix_times.yaml` and prints, per technician, the figures behind `pace` and `bench_share`. Those two are set by hand in `technicians.yaml`. To go back to job counts, set `capacity.unit: jobs`.
 
 Adding or changing a rule needs no code change, as long as it uses an existing rule type:
 

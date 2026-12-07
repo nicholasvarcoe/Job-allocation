@@ -218,3 +218,73 @@ def test_turnaround_rule_needs_its_settings():
     bad = RULES | {"priority": [{"id": "p.bad", "area": "priority", "type": "turnaround"}]}
     with pytest.raises(ConfigError):
         validate_rules(bad)
+
+
+# ---------------------------------------------------------------- capacity in bench hours
+
+class _Times:
+    def hours(self, job):
+        return ({"BIG": 3.0}.get(job.get("model"), 1.0), "model")
+
+
+def test_load_techs_bench_hours_capacity_and_pace():
+    from allocator.engine import load_techs
+
+    doc = {"technicians": [
+        {"id": 1, "name": "Full", "daily_capacity": 9},
+        {"id": 2, "name": "Half", "daily_capacity": 9, "bench_share": 0.5, "pace": 1.2},
+        {"id": 3, "name": "Fixed", "bench_share": 0.5, "bench_hours": 7.2}]}
+    cap = {"unit": "bench_hours", "paid_hours": 8, "target_share": 0.75}
+    full, half, fixed = load_techs(doc, cap)
+    assert (full.daily_capacity, half.daily_capacity, fixed.daily_capacity) == (6.0, 3.0, 7.2)
+    assert half.pace == 1.2 and half.effort_for({"effort": 2}) == pytest.approx(2.4)
+    by_jobs = load_techs(doc, {"unit": "jobs"})
+    assert by_jobs[1].daily_capacity == 9 and by_jobs[1].pace == 1.0      # pace applies to bench hours only
+    with pytest.raises(ConfigError):
+        load_techs(doc, {"unit": "minutes"})
+    with pytest.raises(ConfigError):
+        load_techs({"technicians": [{"id": 1, "name": "X", "bench_share": 1.5}]}, cap)
+
+
+def test_bench_hours_allocation_uses_fix_times_and_pace():
+    fast = Tech(id=1, name="Fast", streams=["main"], brands={"Breville": 3}, daily_capacity=3.0, pace=0.5)
+    slow = Tech(id=2, name="Slow", streams=["main"], brands={"Breville": 3}, daily_capacity=3.0, pace=1.5)
+    jobs = [job(n, effort=None, model="BIG" if n == 1 else "STD", age_days=10 - n) for n in range(1, 8)]
+    res = allocate(jobs, [fast, slow], RULES, RUN, unit="bench_hours", effort_model=_Times())
+    got = by_job(res)
+    assert jobs[0]["effort"] == 3.0 and jobs[0]["effort_basis"] == "model"
+    assert got[1]["tech"] == "Fast" and got[1]["effort"] == pytest.approx(1.5)   # 3.0 hours at pace 0.5
+    fast_row, slow_row = res["technicians"]
+    assert fast_row["assigned_units"] <= 3.0 and slow_row["assigned_units"] <= 3.0
+    assert slow_row["jobs"] == 2                                                 # 1.0 hour jobs cost Slow 1.5 hours each
+    assert fast_row["jobs"] == 4                                                 # the big job, then three at 0.5
+    assert {u["category"] for u in res["unallocated"]} == {"capacity_full"} and len(res["unallocated"]) == 1
+    assert res["unit"] == "bench_hours"
+
+
+def test_bench_hours_overrun_lets_the_last_job_run_over():
+    t = Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=2.4)
+    jobs = [job(n, effort=None, model="STD") for n in range(1, 5)]
+    strict = allocate([dict(j) | {"tags": []} for j in jobs], [t], RULES, RUN, unit="bench_hours", effort_model=_Times())
+    loose = allocate([dict(j) | {"tags": []} for j in jobs], [t], RULES, RUN, unit="bench_hours", effort_model=_Times(),
+                     overrun=0.6)
+    assert len(strict["assignments"]) == 2 and len(loose["assignments"]) == 3
+
+
+def test_bench_hours_need_an_effort_model():
+    t = Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=5)
+    with pytest.raises(ConfigError):
+        allocate([job(1, effort=None)], [t], RULES, RUN, unit="bench_hours")
+
+
+def test_fix_times_lookup_order():
+    from allocator.effort import FixTimes
+
+    ft = FixTimes({"default": {"warranty": 0.9, "other": 1.3}, "brands": {"Breville": {"other": 1.5}},
+                   "models": {"BES980BSS": {"other": 3.1}}})
+    assert ft.hours({"model": "bes980bss", "brand": "Breville", "tags": []}) == (3.1, "model")
+    assert ft.hours({"model": "BES980BSS", "brand": "Breville", "tags": ["warranty"]}) == (0.9, "average")
+    assert ft.hours({"model": "X1", "brand": "Breville", "tags": []}) == (1.5, "brand")
+    assert ft.hours({"model": None, "brand": None, "tags": []}) == (1.3, "average")
+    with pytest.raises(ConfigError):
+        FixTimes({})

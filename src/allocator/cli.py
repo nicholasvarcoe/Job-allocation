@@ -27,7 +27,8 @@ def _run(args) -> int:
 
     extract = make_source(cfg.settings.get("data_source", {}), cfg.timezone, args.data).load()
     jobs = build_jobs(extract, cfg.settings, run_date)
-    result = allocate(jobs, cfg.techs(), cfg.rules, run_date, extract.carry_over)
+    result = allocate(jobs, cfg.techs(), cfg.rules, run_date, extract.carry_over, unit=cfg.unit,
+                      effort_model=cfg.effort_model(), overrun=float(cfg.capacity.get("overrun", 0)))
 
     run_id = now.strftime("%Y%m%d-%H%M%S")
     meta = {"run_id": run_id, "as_at": extract.as_at, "label": args.label, "source": extract.source,

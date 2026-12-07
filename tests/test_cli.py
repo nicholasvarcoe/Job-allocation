@@ -68,3 +68,14 @@ def test_eml_option_saves_an_unsent_draft(tmp_path):
     msg = message_from_bytes(eml.read_bytes(), policy=policy.default)
     assert msg["X-Unsent"] == "1" and "Job allocation proposal" in msg["Subject"]
     assert "700001" in msg.get_body(preferencelist=("html",)).get_content()
+
+
+def test_repo_config_runs_in_bench_hours(tmp_path):
+    cfg = config_mod.load(CONFIG)
+    assert cfg.unit == "bench_hours" and cfg.effort_model().hours({"tags": []})[0] > 0
+    data, out = tmp_path / "export.xlsx", tmp_path / "proposal.html"
+    _workbook(data)
+    assert main(["--config", str(CONFIG), "run", "--data", str(data), "--date", "2026-12-07", "--out", str(out),
+                 "--log-dir", str(tmp_path / "runs")]) == 0
+    html = out.read_text(encoding="utf-8")
+    assert "Bench hours." in html and "Bench hours rostered" in html and "bench h</span>" in html

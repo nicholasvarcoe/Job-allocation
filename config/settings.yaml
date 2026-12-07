@@ -28,8 +28,12 @@ brand_aliases:            # misspelt or duplicate manufacturer names in Business
   DeLoghi: DeLonghi
 
 capacity:
-  unit: jobs              # daily_capacity in technicians.yaml is counted in this unit
-  default_effort: 1       # units one job uses, unless a derive rule sets "effort"
+  unit: bench_hours       # bench_hours = load each technician by bench hours. jobs = by daily_capacity (job count).
+  paid_hours: 7.6         # paid hours in a full day. Confirmed by Nick 07/12/2026.
+  target_share: 0.85      # share of paid hours planned on a bench. Confirmed by Nick 07/12/2026.
+  fix_times: fix_times.yaml   # bench hours per job by model, built by analysis/fix_times.py
+  overrun: 0.25           # bench hours the last job of the day may run past a technician's capacity
+  default_effort: 1       # unit jobs only: units one job uses, unless a derive rule sets "effort"
 
 privacy:
   redact_contact_details: true   # strips email addresses and phone numbers from the fault text
