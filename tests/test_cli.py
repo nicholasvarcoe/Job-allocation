@@ -56,3 +56,15 @@ def test_weekend_is_skipped(tmp_path, capsys):
     code = main(["--config", str(CONFIG), "run", "--data", str(data), "--date", "2026-12-05", "--log-dir", str(tmp_path / "runs")])
     assert code == 0 and "not a scheduled day" in capsys.readouterr().out
     assert not (tmp_path / "runs").exists()
+
+
+def test_eml_option_saves_an_unsent_draft(tmp_path):
+    from email import message_from_bytes, policy
+    data, eml = tmp_path / "export.xlsx", tmp_path / "draft.eml"
+    _workbook(data)
+    code = main(["--config", str(CONFIG), "run", "--data", str(data), "--date", "2026-12-07",
+                 "--eml", str(eml), "--log-dir", str(tmp_path / "runs")])
+    assert code == 0
+    msg = message_from_bytes(eml.read_bytes(), policy=policy.default)
+    assert msg["X-Unsent"] == "1" and "Job allocation proposal" in msg["Subject"]
+    assert "700001" in msg.get_body(preferencelist=("html",)).get_content()

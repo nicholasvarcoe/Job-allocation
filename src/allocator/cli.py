@@ -60,10 +60,15 @@ def _run(args) -> int:
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(html, encoding="utf-8")
+    if args.eml:
+        Path(args.eml).parent.mkdir(parents=True, exist_ok=True)
+        draft = mailer.build_draft(email_cfg, subject, html, render.render_text(context))
+        Path(args.eml).write_bytes(draft.as_bytes())
 
     c = run_info["counts"]
     print(f"{subject}\n  jobs {c['jobs']}: allocated {c['allocated']}, unallocated {c['unallocated']}, flagged {c['flagged']}")
-    print(f"  email: {email_outcome}\n  log:   {folder}" + (f"\n  html:  {args.out}" if args.out else ""))
+    print(f"  email: {email_outcome}\n  log:   {folder}" + (f"\n  html:  {args.out}" if args.out else "")
+          + (f"\n  draft: {args.eml}" if args.eml else ""))
     return 1 if email_outcome.startswith("send failed") else 0
 
 
@@ -105,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--date", help="run date YYYY-MM-DD (default: today, Sydney time)")
     r.add_argument("--send", action="store_true", help="email the proposal (default: do not send)")
     r.add_argument("--out", help="also save the HTML to this file")
+    r.add_argument("--eml", help="also save the email as an unsent draft (.eml) that opens in Outlook")
     r.add_argument("--log-dir", help="run log folder (overrides run_log.dir)")
     r.add_argument("--label", help="banner text, e.g. 'DRY RUN'")
     r.add_argument("--force", action="store_true", help="run on a non-scheduled day")

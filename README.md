@@ -65,6 +65,7 @@ Useful options:
 | `--data PATH` | Read a different workbook, or a folder of CSV files |
 | `--date YYYY-MM-DD` | Build the proposal for another date |
 | `--out FILE` | Also save the email as an HTML file |
+| `--eml FILE` | Also save the email as an unsent draft. Open the `.eml` file in Outlook to check it or send it by hand |
 | `--label "DRY RUN"` | Put a banner on the email and a tag in the subject |
 | `--send` | Send the email. Without it, nothing is sent |
 | `--force` | Run on a day outside `schedule.weekdays` |
