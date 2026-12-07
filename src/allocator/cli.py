@@ -62,7 +62,7 @@ def _run(args) -> int:
         "counts": {"jobs": len(jobs), "allocated": len(result["assignments"]),
                    "unallocated": len(result["unallocated"]), "flagged": len(result["held"])},
         "away_today": [x["name"] for x in result["technicians"]
-                       if x["unavailable_reason"] == "away (reported for today)"],
+                       if x["unavailable_reason"] == "reported away today"],
         "database_writes": 0,
     }
     folder = runlog.write(log_dir, run_id, jobs, result, html, run_info)

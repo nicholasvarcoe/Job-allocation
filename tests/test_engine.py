@@ -297,17 +297,17 @@ def test_away_today_takes_a_technician_out_of_the_run():
 
     team = techs()
     away = match_techs("bob", team)
-    assert away == {2: "away (reported for today)"}
+    assert away == {2: "reported away today"}
     res = allocate([job(n) for n in range(1, 4)], team, RULES, RUN, away_today=away)
     assert {a["tech"] for a in res["assignments"]} == {"Ann"} and len(res["unallocated"]) == 1
-    assert [t["unavailable_reason"] for t in res["technicians"]] == [None, "away (reported for today)"]
+    assert [t["unavailable_reason"] for t in res["technicians"]] == [None, "reported away today"]
 
 
 def test_match_techs_needs_one_clear_match():
     from allocator.engine import match_techs
 
     team = [Tech(id=17, name="David L"), Tech(id=83, name="David K"), Tech(id=20, name="Scott P")]
-    assert match_techs("David L, 20", team) == {17: "away (reported for today)", 20: "away (reported for today)"}
+    assert match_techs("David L, 20", team) == {17: "reported away today", 20: "reported away today"}
     assert match_techs("", team) == {}
     for bad in ("David", "Nobody"):
         with pytest.raises(ConfigError):

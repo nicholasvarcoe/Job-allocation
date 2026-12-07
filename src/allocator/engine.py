@@ -160,7 +160,7 @@ def match_techs(text: str, techs: list[Tech]) -> dict[int, str]:
         if len(hits) != 1:
             names = ", ".join(t.name for t in (hits or pool))
             raise ConfigError(f"Away list: '{raw}' matches {'more than one' if hits else 'no'} technician. Use one of: {names}")
-        out[hits[0].id] = "away (reported for today)"
+        out[hits[0].id] = "reported away today"
     return out
 
 
