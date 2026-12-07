@@ -26,6 +26,7 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 | Parts | Queued jobs have no stocked part lines. Parts are added after diagnosis, and waiting jobs sit in "Parts On Order" |
 | Rework | `IsRepeatRepair`, the parent job link, and a serial number match all identify earlier jobs and who did them |
 | Availability | The working-day and leave fields on the staff record are blank for everyone |
+| Job age | "Days" counts from the day the job entered Queue. For 104 of the 107 live jobs that is the day the machine arrived, so it is also days on hand. `sales.DateIn` is not reliable for this: on 15 jobs it holds the booking date while the machine was still in transit |
 
 ## Assumptions made
 
@@ -57,6 +58,7 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 | 7 | **Meaning of warranty class 0 to 3** | 14 of the main-queue jobs are class 3 and most urgent jobs are class 3. A warranty priority rule is in the config but switched off | Adam or Sam to confirm |
 | 8 | **Mail sender for the scheduled run** | The program sends by SMTP and needs an account | A shared mailbox, not a personal one |
 | 9 | **Repository home** | The code is committed locally only. This session cannot create a GitHub repository | Create an empty private repository and I will push to it |
+| 10 | **Shape of the days-on-hand rule.** Today: 3 points a day, capped at 30 (10 days) | With the cap, an old job never outranks an urgent job (50), and a De'Longhi job on hand 4 days (32) outranks any other job however old (30) | Adam to choose: keep the cap, remove it, or score against a turnaround target per account. Decide after a week of shadow runs |
 
 ## Questions for Intelogy before Phase 2
 
@@ -70,4 +72,5 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 - Fault text is free text. Emails, phone numbers and pasted contact blocks are stripped, but a customer name written in the fault text would still show.
 - The parts rule is in place but has nothing to act on, because queued jobs have no part lines.
 - No public holiday calendar. The run would go ahead on a weekday public holiday.
+- The dry run used an export taken about 1:00pm on Monday 07/12/2026. 58 of the 107 live jobs entered Queue that same day. A 6:00am export will show a different Queue, so treat the over-capacity count as indicative only.
 - The email is tested in a browser only. It uses tables and inline styles for Outlook, but has not been viewed in Outlook yet.
