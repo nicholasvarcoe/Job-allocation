@@ -84,7 +84,7 @@ def site_name(site: str | None) -> str:
     return SITES.get(site or "main", str(site).capitalize())
 
 
-JOB_KINDS = (("warranty", "Manufacturer warranty"), ("extended_warranty", "Extended warranty (fixed price)"),
+JOB_KINDS = (("warranty", "Manufacturer warranty"), ("extended_warranty", "Extended warranty"),
              ("other", "Customer-paid and other"))
 
 

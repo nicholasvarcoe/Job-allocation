@@ -69,7 +69,7 @@ derive:
     add_tags: [warranty]
     note: Warranty job (manufacturer account)
 
-  # Nick 07/12/2026: Square Trade and account 10241 are extended warranty, paid at a fixed price per job.
+  # Nick 07/12/2026: Square Trade, account 10241 and Brightside are extended warranty. The first two are a fixed price per job.
   # The tag gives these jobs their own bench-hour estimates and their own line in the email. It changes no priority
   # and no eligibility: Queue order and who gets the job are as before.
   - id: warranty.extended_account
@@ -77,7 +77,7 @@ derive:
     enabled: true
     when: {account_group: extended}
     add_tags: [extended_warranty]
-    note: Extended warranty job (fixed price)
+    note: Extended warranty job
 
   # PLACEHOLDER. What makes a job "hard"? Here: a labour allowance of 2.5 hours or more.
   - id: balance.tag_hard_jobs
