@@ -1,5 +1,5 @@
 -- History extract 1 of 2. Read only.
--- One row for every job created in the last 120 days.
+-- One row for every job created in the last 60 days.
 -- Used to measure fix time, jobs completed per technician per day, and turnaround,
 -- and to back-test the priority rules. No customer names, phones, addresses or fault text.
 -- Account name shows for manufacturer/agent accounts only.
@@ -19,5 +19,5 @@ FROM sales s
 LEFT JOIN models m         ON m.CNTR  = s.ModelCNTR
 LEFT JOIN manufacturers mf ON mf.CNTR = s.ManufacturerCNTR
 LEFT JOIN customers c      ON c.CNTR  = s.ChargeToCNTR
-WHERE s.DateCreate >= DATE_SUB(CURDATE(), INTERVAL 120 DAY)
+WHERE s.DateCreate >= DATE_SUB(CURDATE(), INTERVAL 60 DAY)
 ORDER BY s.CNTR;

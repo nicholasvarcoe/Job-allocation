@@ -181,11 +181,11 @@ A new rule *type* (a new kind of logic) is a small function in `src/allocator/en
 
 ## History extract (for fix times and back-testing)
 
-Two read-only queries in `queries/history/` pull 120 days of jobs and their status changes. They are run by hand, on request, not daily.
+Two read-only queries in `queries/history/` pull 60 days of jobs and their status changes (change `INTERVAL 60 DAY` in both files to widen it). They are run by hand, on request, not daily.
 
 | Query | One row per | Used for |
 |---|---|---|
-| `1_jobs.sql` | Job created in the last 120 days | Brand, model, account, technician, labour allowance |
+| `1_jobs.sql` | Job created in the last 60 days | Brand, model, account, technician, labour allowance |
 | `2_status_history.sql` | Status change on those jobs | Arrival, start on bench, parts and quote waits, completion |
 
 Save both results in one workbook, one sheet each, or as two CSV files in one folder. The loader that reads them is not built yet.
