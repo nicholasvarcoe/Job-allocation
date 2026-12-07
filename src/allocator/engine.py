@@ -1,0 +1,379 @@
+"""Rules engine. Rule *types* live here; rule *instances and their settings* live in config/rules.yaml.
+
+Order of work for one run:
+  1. derive      set attributes and tags on each job
+  2. hold        jobs that must not be allocated go to the flagged list with a reason
+  3. priority    points per job; jobs are placed highest first
+  4. eligibility hard filters on (job, technician)
+  5. pin         direct assignment (already allocated, rework continuity)
+  6. score       soft preferences that choose between eligible technicians
+Every decision records the rules that drove it.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any
+
+from .conditions import is_blank, matches
+
+AREAS = {"skills_brand", "priority", "parts", "capacity", "continuity", "balance", "data_quality", "other"}
+WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass
+class Tech:
+    id: int
+    name: str
+    enabled: bool = True
+    streams: list[str] = field(default_factory=list)
+    brands: dict[str, int] = field(default_factory=dict)
+    daily_capacity: float = 0
+    works: list[str] = field(default_factory=lambda: WEEKDAYS[:5])
+    leave: list[dict] = field(default_factory=list)
+    excludes: list[dict] = field(default_factory=list)
+    queue_status_id: int | None = None  # Phase 2: this technician's personal queue status
+    # run state
+    carry_over: float = 0
+    assigned_units: float = 0
+    assigned: list[dict] = field(default_factory=list)
+
+    @property
+    def remaining(self) -> float:
+        return self.daily_capacity - self.carry_over - self.assigned_units
+
+    @property
+    def utilisation(self) -> float:
+        return (self.carry_over + self.assigned_units) / self.daily_capacity if self.daily_capacity else 1.0
+
+    def brand_level(self, brand: str | None) -> int:
+        if brand is None:
+            return 0
+        for key, level in self.brands.items():
+            if str(key).casefold() == brand.casefold():
+                return int(level)
+        return int(self.brands.get("*", 0))
+
+
+def load_techs(doc: dict) -> list[Tech]:
+    techs, seen = [], set()
+    for t in (doc or {}).get("technicians", []):
+        if "id" not in t or "name" not in t:
+            raise ConfigError("Every technician needs an id and a name")
+        if t["id"] in seen:
+            raise ConfigError(f"Technician id {t['id']} appears twice")
+        seen.add(t["id"])
+        works = [str(d).lower()[:3] for d in t.get("works", WEEKDAYS[:5])]
+        bad = [d for d in works if d not in WEEKDAYS]
+        if bad:
+            raise ConfigError(f"{t['name']}: unknown working day(s) {bad}")
+        techs.append(Tech(
+            id=int(t["id"]), name=str(t["name"]), enabled=bool(t.get("enabled", True)),
+            streams=list(t.get("streams") or []), brands=dict(t.get("brands") or {}),
+            daily_capacity=float(t.get("daily_capacity") or 0), works=works,
+            leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
+            queue_status_id=t.get("queue_status_id"),
+        ))
+    return techs
+
+
+def _as_date(value: Any) -> date | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(str(value), fmt).date()
+        except ValueError:
+            continue
+    raise ConfigError(f"Cannot read date '{value}'. Use YYYY-MM-DD or DD/MM/YYYY.")
+
+
+def availability(tech: Tech, run_date: date) -> str | None:
+    """None when available; otherwise the reason the technician is not available today."""
+    if not tech.enabled:
+        return "not enabled in roster"
+    if WEEKDAYS[run_date.weekday()] not in tech.works:
+        return "does not work this day"
+    for period in tech.leave:
+        start = _as_date(period.get("from"))
+        end = _as_date(period.get("to")) or start
+        if start and start <= run_date <= end:
+            return f"away ({period.get('note', 'leave')})"
+    if tech.daily_capacity <= 0:
+        return "no daily capacity set"
+    return None
+
+
+def _rules(doc: dict, section: str) -> list[dict]:
+    out = []
+    for r in (doc or {}).get(section) or []:
+        if "id" not in r:
+            raise ConfigError(f"A rule in '{section}' has no id")
+        area = r.get("area", "other")
+        if area not in AREAS:
+            raise ConfigError(f"Rule {r['id']}: unknown area '{area}'. Use one of {sorted(AREAS)}")
+        if r.get("enabled", True):
+            out.append(r)
+    return out
+
+
+def _applied(rule: dict, note: str, **extra: Any) -> dict:
+    return {"rule": rule["id"], "area": rule.get("area", "other"), "note": note, **extra}
+
+
+# ---------------------------------------------------------------- job-level stages
+
+def apply_derive(job: dict, rules: list[dict]) -> list[dict]:
+    applied = []
+    for r in rules:
+        if matches(r.get("when"), job):
+            for k, v in (r.get("set") or {}).items():
+                job[k] = v
+            for tag in r.get("add_tags") or []:
+                if tag not in job["tags"]:
+                    job["tags"].append(tag)
+            applied.append(_applied(r, r.get("note") or r.get("description") or r["id"]))
+    return applied
+
+
+def apply_hold(job: dict, rules: list[dict]) -> list[dict]:
+    return [_applied(r, r.get("reason") or r.get("description") or r["id"])
+            for r in rules if matches(r.get("when"), job)]
+
+
+def apply_priority(job: dict, rules: list[dict]) -> tuple[float, list[dict]]:
+    total, applied = 0.0, []
+    for r in rules:
+        if not matches(r.get("when"), job):
+            continue
+        if r.get("type") == "per_unit":
+            value = job.get(r["field"])
+            if is_blank(value):
+                continue
+            pts = min(float(value) * float(r["points_per_unit"]), float(r.get("max_points", 1e9)))
+        else:
+            pts = float(r.get("points", 0))
+        if pts:
+            total += pts
+            applied.append(_applied(r, r.get("note") or r.get("description") or r["id"], points=round(pts, 2)))
+    return total, applied
+
+
+# ---------------------------------------------------------------- technician-level rule types
+
+def _elig_stream(rule, job, tech):
+    return job["stream"] in tech.streams, f"not set up for the {job['stream']} stream"
+
+
+def _elig_brand(rule, job, tech):
+    if job.get("brand") is None:
+        ok = rule.get("unknown_brand", "allow") == "allow"
+        return ok, "job has no brand recorded"
+    return tech.brand_level(job["brand"]) >= int(rule.get("min_level", 1)), f"{job['brand']} not in brand skills"
+
+
+def _elig_excludes(rule, job, tech):
+    return not any(matches(c, job) for c in tech.excludes), "technician exclusion applies"
+
+
+ELIGIBILITY_TYPES = {"stream_skill": _elig_stream, "brand_skill": _elig_brand, "tech_excludes": _elig_excludes}
+
+
+def _pin_preallocated(rule, job):
+    tid = job.get("preallocated_tech_id")
+    return (tid, "already allocated in Business Manager") if tid else (None, "")
+
+
+def _pin_continuity(rule, job):
+    max_days = float(rule.get("max_days_since", 90))
+    for src in rule.get("sources", ["parent", "prior"]):
+        tid, days, num = job.get(f"{src}_tech_id"), job.get(f"days_since_{src}"), job.get(f"{src}_job_number")
+        if tid and days is not None and 0 <= days <= max_days:
+            when = "today" if days == 0 else f"{days} day{'' if days == 1 else 's'} ago"
+            return tid, f"rework of job {num}, completed {when}"
+    return None, ""
+
+
+PIN_TYPES = {"preallocated": _pin_preallocated, "continuity": _pin_continuity}
+
+
+def _score_brand_level(rule, job, tech, techs):
+    return float(rule.get("weight", 1)) * tech.brand_level(job.get("brand"))
+
+
+def _score_load_balance(rule, job, tech, techs):
+    return -float(rule.get("weight", 1)) * tech.utilisation
+
+
+def _score_spread_tag(rule, job, tech, techs):
+    tag = rule["tag"]
+    if tag not in job["tags"]:
+        return 0.0
+    have = sum(1 for a in tech.assigned if tag in a["tags"])
+    return -float(rule.get("weight", 1)) * have
+
+
+def _score_prefer_specialist(rule, job, tech, techs):
+    return float(rule.get("weight", 1)) / max(1, len([b for b in tech.brands if b != "*"]))
+
+
+SCORE_TYPES = {"brand_level": _score_brand_level, "load_balance": _score_load_balance,
+               "spread_tag": _score_spread_tag, "prefer_specialist": _score_prefer_specialist}
+
+
+def validate_rules(doc: dict) -> None:
+    for section, types in (("eligibility", ELIGIBILITY_TYPES), ("pin", PIN_TYPES), ("score", SCORE_TYPES)):
+        for r in _rules(doc, section):
+            if r.get("type") not in types:
+                raise ConfigError(f"Rule {r['id']}: unknown type '{r.get('type')}' in '{section}'. "
+                                  f"Available: {sorted(types)}")
+    for r in _rules(doc, "priority"):
+        if r.get("type") == "per_unit" and not ({"field", "points_per_unit"} <= r.keys()):
+            raise ConfigError(f"Rule {r['id']}: per_unit needs 'field' and 'points_per_unit'")
+    for section in ("derive", "hold"):
+        _rules(doc, section)
+
+
+# ---------------------------------------------------------------- the run
+
+def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: date,
+             carry_over: dict[int, float] | None = None) -> dict:
+    validate_rules(rules_doc)
+    derive, hold, priority = (_rules(rules_doc, s) for s in ("derive", "hold", "priority"))
+    elig, pins, scores = (_rules(rules_doc, s) for s in ("eligibility", "pin", "score"))
+    by_id = {t.id: t for t in techs}
+
+    away = {}
+    for t in techs:
+        t.carry_over = float((carry_over or {}).get(t.id, 0))
+        t.assigned_units, t.assigned = 0, []
+        reason = availability(t, run_date)
+        if reason:
+            away[t.id] = reason
+    available = [t for t in techs if t.id not in away]
+
+    held, queue = [], []
+    for job in jobs:
+        applied = apply_derive(job, derive)
+        holds = apply_hold(job, hold)
+        if holds:
+            held.append({"job": job, "applied": applied + holds, "reason": holds[0]["note"]})
+            continue
+        pts, pri = apply_priority(job, priority)
+        job["priority"] = round(pts, 2)
+        queue.append((job, applied + pri))
+
+    queue.sort(key=lambda x: (-x[0]["priority"], x[0]["queue_entered"] or run_date, x[0]["job_number"] or 0))
+
+    assignments, unallocated = [], []
+
+    def _commit(job, applied, tech, notes, candidates):
+        effort = float(job.get("effort") or 1)
+        tech.assigned_units += effort
+        tech.assigned.append(job)
+        notes = notes + [{
+            "rule": "capacity.daily_limit", "area": "capacity",
+            "note": f"{tech.name} at {tech.carry_over + tech.assigned_units:g} of {tech.daily_capacity:g} for the day"}]
+        assignments.append({"job": job, "tech_id": tech.id, "tech": tech.name, "effort": effort,
+                            "applied": applied + notes, "candidates": candidates})
+
+    # Pass 1: eligibility for every job, then pinned jobs (already allocated, rework) take their
+    # technician's capacity first, highest priority first.
+    pending = []
+    for job, applied in queue:
+        effort = float(job.get("effort") or 1)
+        eligible, rejected = [], {}
+        for t in available:
+            ok = True
+            for r in elig:
+                passed, why = ELIGIBILITY_TYPES[r["type"]](r, job, t)
+                if not passed:
+                    rejected.setdefault(r["id"], {"rule": r, "why": why, "techs": []})["techs"].append(t.name)
+                    ok = False
+                    break
+            if ok:
+                eligible.append(t)
+
+        chosen, pin_notes = None, []
+        for r in pins:
+            tid, why = PIN_TYPES[r["type"]](r, job)
+            if not tid:
+                continue
+            target = by_id.get(tid)
+            name = target.name if target else f"employee {tid}"
+            overflow = float(r.get("overflow_units", 0))
+            why = why[0].upper() + why[1:]
+            if target is None:
+                pin_notes.append(_applied(r, f"{why}, but {name} is not in the roster"))
+            elif tid in away:
+                pin_notes.append(_applied(r, f"{why}, but {name} is {away[tid]}"))
+            elif target not in eligible and not r.get("ignore_eligibility", False):
+                pin_notes.append(_applied(r, f"{why}, but {name} is not set up for this job"))
+            elif target.remaining + overflow < effort:
+                pin_notes.append(_applied(r, f"{why}, but {name} is at capacity"))
+            else:
+                chosen = target
+                pin_notes.append(_applied(r, f"{why}: goes to {name}", decisive=True))
+                break
+        if chosen is not None:
+            _commit(job, applied, chosen, pin_notes, [])
+        else:
+            pending.append((job, applied, eligible, rejected, pin_notes))
+
+    # Pass 2: everything else, highest priority first, chosen by score.
+    for job, applied, eligible, rejected, pin_notes in pending:
+        effort = float(job.get("effort") or 1)
+        missed = (pin_notes[0]["note"] + ". ") if pin_notes else ""
+        if not eligible:
+            top = max(rejected.values(), key=lambda x: len(x["techs"])) if rejected else None
+            reason = (f"{missed}No available technician qualifies: {top['why']}" if top
+                      else f"{missed}No technician is available today")
+            extra = [_applied(v["rule"], f"{len(v['techs'])} technician(s) ruled out: {v['why']}")
+                     for v in rejected.values()]
+            unallocated.append({"job": job, "category": "no_eligible_technician", "reason": reason,
+                                "applied": applied + pin_notes + extra})
+            continue
+        with_room = [t for t in eligible if t.remaining >= effort]
+        if not with_room:
+            unallocated.append({
+                "job": job, "category": "capacity_full",
+                "reason": f"{missed}All {len(eligible)} qualified technician(s) are at daily capacity. Stays in Queue.",
+                "applied": applied + pin_notes + [{
+                    "rule": "capacity.daily_limit", "area": "capacity",
+                    "note": "Qualified technicians at daily capacity: " + ", ".join(t.name for t in eligible)}],
+            })
+            continue
+        candidates_log = []
+        for t in with_room:
+            parts = {r["id"]: round(SCORE_TYPES[r["type"]](r, job, t, available), 4) for r in scores}
+            candidates_log.append({"tech_id": t.id, "tech": t.name, "score": round(sum(parts.values()), 4),
+                                   "breakdown": parts})
+        candidates_log.sort(key=lambda c: (-c["score"], by_id[c["tech_id"]].utilisation, c["tech"]))
+        best = candidates_log[0]
+        runner = candidates_log[1] if len(candidates_log) > 1 else None
+        notes = [_applied(r, r.get("note") or r.get("description") or r["id"]) for r in elig] + pin_notes
+        for r in scores:
+            val = best["breakdown"][r["id"]]
+            decisive = runner is not None and val > runner["breakdown"][r["id"]]
+            notes.append(_applied(r, r.get("note") or r.get("description") or r["id"], score=val, decisive=decisive))
+        _commit(job, applied, by_id[best["tech_id"]], notes, candidates_log)
+
+    return {
+        "run_date": run_date,
+        "assignments": assignments,
+        "unallocated": unallocated,
+        "held": held,
+        "technicians": [{
+            "id": t.id, "name": t.name, "available": t.id not in away, "unavailable_reason": away.get(t.id),
+            "daily_capacity": t.daily_capacity, "carry_over": t.carry_over, "assigned_units": t.assigned_units,
+            "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
+        } for t in techs],
+    }

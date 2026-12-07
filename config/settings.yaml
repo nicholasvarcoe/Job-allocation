@@ -1,0 +1,55 @@
+# Run settings for the morning job allocation. Edit values here; no code change needed.
+# Machine-specific values (email recipients, mail server) go in settings.local.yaml, which is not in git.
+
+business:
+  name: Bravo Repair Centre
+  timezone: Australia/Sydney
+
+schedule:                 # used by the scheduler set-up in the README; the program itself runs when called
+  send_time: "06:00"      # Sydney time. Proposal must arrive before 6:30am.
+  weekdays: [mon, tue, wed, thu, fri]
+
+data_source:
+  type: file              # file = export of queries/daily. powerbi = planned, not built yet.
+  path: data/latest.xlsx  # one workbook, one query result per sheet (any sheet names), or a folder of CSVs
+
+queue:
+  statuses:               # Business Manager StatusCNTR values that count as Queue. Confirmed 07/12/2026.
+    10: {name: Queue, stream: main}
+    54: {name: Nes-Queue, stream: nespresso}
+
+accounts:                 # ChargeToCNTR -> label shown in the email and usable in rules as "account"
+  11451: De'Longhi
+  21827: Breville
+  3075: Nespresso
+
+brand_aliases:            # misspelt or duplicate manufacturer names in Business Manager -> the name to use
+  DeLoghi: DeLonghi
+
+capacity:
+  unit: jobs              # daily_capacity in technicians.yaml is counted in this unit
+  default_effort: 1       # units one job uses, unless a derive rule sets "effort"
+
+privacy:
+  redact_contact_details: true   # strips email addresses and phone numbers from the fault text
+
+roster_draft:
+  workshop_brands: [Breville, DeLonghi, Saeco, Sunbeam, Nespresso, Fellow, Meraki]
+  window_days: 120
+  min_jobs: 20
+
+email:
+  to: []                  # set in settings.local.yaml
+  cc: []
+  from: ""
+  subject_prefix: "Job allocation proposal"
+  fault_chars: 90         # characters of the fault description shown per job
+  smtp:
+    host: ""
+    port: 587
+    starttls: true
+    username_env: ALLOC_SMTP_USER       # names of environment variables. Never put a password in this file.
+    password_env: ALLOC_SMTP_PASSWORD
+
+run_log:
+  dir: runs

@@ -1,0 +1,7 @@
+# Copy to settings.local.yaml and fill in. settings.local.yaml is ignored by git.
+email:
+  to: ["someone@example.com"]
+  from: "allocation@example.com"
+  smtp:
+    host: smtp.office365.com
+    port: 587

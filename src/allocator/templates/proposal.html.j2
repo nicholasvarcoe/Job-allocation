@@ -1,0 +1,134 @@
+{% set ink = "#1f2933" %}{% set muted = "#5b6770" %}{% set line = "#d9dee3" %}{% set accent = "#0b5c7a" %}{% set soft = "#f3f6f8" %}{% set warn = "#8a4b00" %}
+{% set th = "padding:6px 8px;text-align:left;font-size:12px;color:" ~ muted ~ ";border-bottom:2px solid " ~ line ~ ";font-weight:bold;" %}
+{% set td = "padding:6px 8px;font-size:13px;color:" ~ ink ~ ";border-bottom:1px solid " ~ line ~ ";vertical-align:top;" %}
+{% macro job_rows(jobs, mode) %}
+  {% for j in jobs %}
+  <tr>
+    <td style="{{ td }}"><b>{{ j.number }}</b>{% if j.urgent %}<br><span style="font-size:11px;font-weight:bold;color:{{ warn }};">URGENT</span>{% endif %}</td>
+    <td style="{{ td }}">{{ j.brand }}{% if j.model %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.model }}</span>{% endif %}</td>
+    <td style="{{ td }}">{{ j.queue }}{% if j.account %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.account }}</span>{% endif %}</td>
+    {% if mode == "held" %}
+    <td style="{{ td }}white-space:nowrap;">{{ j.entered }}</td>
+    {% else %}
+    <td style="{{ td }}text-align:right;">{{ j.age if j.age is not none else "" }}</td>
+    <td style="{{ td }}"><b>{{ j.priority }}</b>{% if j.priority_notes %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.priority_notes }}</span>{% endif %}</td>
+    {% endif %}
+    <td style="{{ td }}word-wrap:break-word;">{{ j.fault }}</td>
+    {% if mode == "assigned" %}<td style="{{ td }}">{{ j.why }}</td>{% endif %}
+    {% if mode == "unallocated" %}<td style="{{ td }}">{{ j.reason }}</td>{% endif %}
+  </tr>
+  {% endfor %}
+{% endmacro %}
+{% macro job_table(jobs, mode) %}
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;table-layout:fixed;margin:0 0 18px 0;">
+  <tr>
+    <th style="{{ th }}width:58px;">Job</th>
+    <th style="{{ th }}width:124px;">Brand and model</th>
+    <th style="{{ th }}width:78px;">Queue</th>
+    {% if mode == "held" %}<th style="{{ th }}width:76px;">In Queue since</th>
+    {% else %}<th style="{{ th }}width:30px;text-align:right;">Days</th><th style="{{ th }}width:124px;">Priority</th>{% endif %}
+    <th style="{{ th }}">Fault</th>
+    {% if mode == "assigned" %}<th style="{{ th }}width:176px;">Why this technician</th>{% endif %}
+    {% if mode == "unallocated" %}<th style="{{ th }}width:190px;">Reason</th>{% endif %}
+  </tr>
+  {{ job_rows(jobs, mode) }}
+</table>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en-AU">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job allocation proposal {{ run_date }}</title></head>
+<body style="margin:0;padding:0;background:#ffffff;font-family:Segoe UI,Arial,Helvetica,sans-serif;color:{{ ink }};">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:980px;margin:0 auto;"><tr><td style="padding:20px 16px;">
+
+  {% if label %}
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td style="background:#fff4e0;border:1px solid #e8c88f;color:{{ warn }};padding:8px 12px;font-size:13px;font-weight:bold;">{{ label }}</td></tr></table>
+  <div style="height:12px;line-height:12px;">&nbsp;</div>
+  {% endif %}
+
+  <div style="font-size:12px;color:{{ muted }};letter-spacing:0.4px;text-transform:uppercase;">{{ business }}</div>
+  <div style="font-size:24px;font-weight:bold;margin:2px 0 4px 0;">Job allocation proposal: {{ day }} {{ run_date }}</div>
+  <div style="font-size:13px;color:{{ muted }};margin-bottom:16px;">Queue data as at {{ as_at }}. Proposal only. Nothing has been changed in Business Manager.</div>
+
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border-spacing:0;margin-bottom:20px;"><tr>
+    {% for value, name, note in [
+        (total, "Jobs in Queue", "Queue and Nes-Queue"),
+        (allocated, "Allocated", "to " ~ active_techs ~ " technicians"),
+        (capacity_full, "Over capacity", "stay in Queue today"),
+        (no_tech, "No qualified technician", "need a decision"),
+        (held, "Flagged", "review before allocating")] %}
+    <td width="20%" style="background:{{ soft }};border-left:4px solid {{ accent if loop.index <= 2 else line }};padding:10px 12px;">
+      <div style="font-size:26px;font-weight:bold;color:{{ ink }};">{{ value }}</div>
+      <div style="font-size:13px;font-weight:bold;">{{ name }}</div>
+      <div style="font-size:12px;color:{{ muted }};">{{ note }}</div>
+    </td>
+    {% if not loop.last %}<td width="8" style="font-size:0;">&nbsp;</td>{% endif %}
+    {% endfor %}
+  </tr></table>
+
+  <div style="font-size:16px;font-weight:bold;margin:0 0 6px 0;">Load by technician</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-bottom:24px;">
+    <tr>
+      <th style="{{ th }}">Technician</th><th style="{{ th }}">Queues</th>
+      <th style="{{ th }}text-align:right;">Carried over</th><th style="{{ th }}text-align:right;">New today</th>
+      <th style="{{ th }}text-align:right;">Daily capacity</th><th style="{{ th }}width:300px;">Share of capacity used</th>
+    </tr>
+    {% for t in techs %}
+    <tr>
+      <td style="{{ td }}"><b>{{ t.name }}</b></td>
+      <td style="{{ td }}">{{ t.stream_label }}</td>
+      <td style="{{ td }}text-align:right;">{{ t.carry }}</td>
+      <td style="{{ td }}text-align:right;">{{ t.new }}</td>
+      <td style="{{ td }}text-align:right;">{{ t.capacity }}</td>
+      <td style="{{ td }}">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+          <td width="230">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="230" style="background:#e4e9ed;"><tr>
+              {% if t.pct > 0 %}<td width="{{ (t.pct * 2.3)|round|int }}" style="background:{{ accent }};height:12px;font-size:0;line-height:0;">&nbsp;</td>{% endif %}
+              {% if t.pct < 100 %}<td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>{% endif %}
+            </tr></table>
+          </td>
+          <td style="padding-left:8px;font-size:12px;color:{{ muted }};white-space:nowrap;">{{ t.pct_label }}%</td>
+        </tr></table>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <div style="font-size:18px;font-weight:bold;border-bottom:2px solid {{ accent }};padding-bottom:4px;margin:0 0 12px 0;">Proposed allocation</div>
+  {% for t in techs if t.job_list %}
+  <div style="font-size:15px;font-weight:bold;margin:0 0 2px 0;">{{ t.name }} <span style="font-weight:normal;color:{{ muted }};font-size:13px;">{{ t.job_list|length }} job{{ "" if t.job_list|length == 1 else "s" }}, in priority order</span></div>
+  {{ job_table(t.job_list, "assigned") }}
+  {% endfor %}
+
+  {% if unallocated_no_tech or unallocated_capacity %}
+  <div style="font-size:18px;font-weight:bold;border-bottom:2px solid {{ accent }};padding-bottom:4px;margin:10px 0 12px 0;">Not allocated</div>
+  {% endif %}
+  {% if unallocated_no_tech %}
+  <div style="font-size:15px;font-weight:bold;margin:0 0 2px 0;">No qualified technician <span style="font-weight:normal;color:{{ muted }};font-size:13px;">{{ unallocated_no_tech|length }} job{{ "" if unallocated_no_tech|length == 1 else "s" }}</span></div>
+  {{ job_table(unallocated_no_tech, "unallocated") }}
+  {% endif %}
+  {% if unallocated_capacity %}
+  <div style="font-size:15px;font-weight:bold;margin:0 0 2px 0;">Over capacity today <span style="font-weight:normal;color:{{ muted }};font-size:13px;">{{ unallocated_capacity|length }} job{{ "" if unallocated_capacity|length == 1 else "s" }}, highest priority first</span></div>
+  {{ job_table(unallocated_capacity, "unallocated") }}
+  {% endif %}
+
+  {% if held_groups %}
+  <div style="font-size:18px;font-weight:bold;border-bottom:2px solid {{ warn }};padding-bottom:4px;margin:10px 0 12px 0;">Flagged for review</div>
+  {% for reason, jobs in held_groups.items() %}
+  <div style="font-size:15px;font-weight:bold;margin:0 0 2px 0;">{{ reason }} <span style="font-weight:normal;color:{{ muted }};font-size:13px;">{{ jobs|length }} job{{ "" if jobs|length == 1 else "s" }}</span></div>
+  {{ job_table(jobs, "held") }}
+  {% endfor %}
+  {% endif %}
+
+  {% if away %}
+  <div style="font-size:15px;font-weight:bold;margin:0 0 4px 0;">Not available today</div>
+  <div style="font-size:13px;margin-bottom:18px;">{% for t in away %}{{ t.name }} ({{ t.unavailable_reason }}){{ "; " if not loop.last }}{% endfor %}</div>
+  {% endif %}
+
+  <div style="border-top:1px solid {{ line }};padding-top:10px;font-size:12px;color:{{ muted }};">
+    {% if placeholder_rules %}Rules, skills and capacities are first drafts and have not been confirmed by Adam.<br>{% endif %}
+    Run {{ run_id }} &middot; config {{ fingerprint }} &middot; source {{ source }} &middot; "Days" is days since the job entered Queue.
+  </div>
+</td></tr></table>
+</body>
+</html>

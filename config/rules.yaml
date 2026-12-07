@@ -1,0 +1,195 @@
+# Allocation rules. PLACEHOLDERS for Adam to replace: every number and condition below is a starting guess.
+#
+# How it works, in order:
+#   derive       sets attributes or tags on a job (brand, effort, tags such as "hard")
+#   hold         jobs that must not be allocated; they go to the flagged list with the reason
+#   priority     points per job; jobs are placed highest points first
+#   eligibility  hard filters: a technician who fails any of these cannot get the job
+#   pin          sends a job straight to one technician (already allocated, rework)
+#   score        soft preferences that choose between the eligible technicians; highest total wins
+#
+# Every rule needs: id (unique), area, and enabled (true/false). The id is what the run log records.
+# Areas: skills_brand | priority | parts | capacity | continuity | balance | data_quality | other
+# Capacity is not a rule here: each technician's daily_capacity in technicians.yaml is always enforced.
+#
+# Job fields you can use in "when":
+#   stream (main | nespresso), status_id, brand, manufacturer, model, product_type_id, account, account_id,
+#   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, age_days, priority,
+#   parts_status (none_listed | in_stock | waiting), preallocated_tech_id, parent_job_number,
+#   days_since_parent, prior_job_number, days_since_prior, shelf_location, fault, tags, effort
+# Tests: value | {in: [..]} | {not_in: [..]} | {gte: n} | {gt: n} | {lte: n} | {lt: n} |
+#        {contains: "text"} | {regex: "pattern"} | {blank: true} | {has: tag}   plus any: / all: / not:
+
+version: 1
+
+derive:
+  # Nespresso-stream jobs often arrive with no manufacturer; the brand is in the fault text.
+  - id: data.brand_from_text_breville
+    area: data_quality
+    enabled: true
+    when: {brand: {blank: true}, fault: {contains: "BREVILLE"}}
+    set: {brand: Breville}
+    note: Brand read from the job text (Breville)
+  - id: data.brand_from_text_delonghi
+    area: data_quality
+    enabled: true
+    when: {brand: {blank: true}, fault: {contains: "DELONGHI"}}
+    set: {brand: DeLonghi}
+    note: Brand read from the job text (DeLonghi)
+  - id: data.brand_from_text_nespresso
+    area: data_quality
+    enabled: true
+    when: {brand: {blank: true}, fault: {contains: "NESPRESSO"}}
+    set: {brand: Nespresso}
+    note: Brand read from the job text (Nespresso)
+
+  # PLACEHOLDER. What makes a job "hard"? Here: a labour allowance of 2.5 hours or more.
+  - id: balance.tag_hard_jobs
+    area: balance
+    enabled: true
+    when: {hours: {gte: 2.5}}
+    add_tags: [hard]
+    note: Tagged hard (labour allowance 2.5 hours or more)
+
+  # EXAMPLE, off. A job type that uses more of the day than a standard job.
+  - id: capacity.effort_big_jobs
+    area: capacity
+    enabled: false
+    when: {product_type_id: {in: []}}
+    set: {effort: 2}
+    note: Counts as two jobs against capacity
+
+hold:
+  - id: data.stale_in_queue
+    area: data_quality
+    enabled: true
+    when: {age_days: {gte: 60}}
+    reason: In Queue for 60 days or more. Check the job is real before it is allocated.
+
+  - id: other.handling_instruction
+    area: other
+    enabled: true
+    when: {fault: {regex: "do not fix|give to |hold for "}}
+    reason: Job text carries a handling instruction. Place by hand.
+
+  - id: parts.waiting_on_parts
+    area: parts
+    enabled: true
+    when: {parts_status: waiting}
+    reason: A part on the job is not in stock or not yet received.
+
+  # EXAMPLE, off. Hold specific models while a part is unavailable.
+  - id: parts.model_watch_list
+    area: parts
+    enabled: false
+    when: {model: {in: []}}
+    reason: Model is on the parts watch list.
+
+priority:
+  - id: priority.urgent
+    area: priority
+    enabled: true
+    when: {is_urgent: true}
+    points: 50
+    note: Marked urgent in Business Manager
+
+  - id: priority.rework
+    area: priority
+    enabled: true
+    when: {is_repeat_repair: true}
+    points: 30
+    note: Repeat repair
+
+  # PLACEHOLDER for the De'Longhi turnaround targets.
+  - id: priority.delonghi_account
+    area: priority
+    enabled: true
+    when: {account: "De'Longhi"}
+    points: 20
+    note: De'Longhi account (turnaround target)
+
+  - id: priority.age_in_queue
+    area: priority
+    enabled: true
+    type: per_unit
+    field: age_days
+    points_per_unit: 3
+    max_points: 30
+    note: Days waiting in Queue
+
+  # EXAMPLE, off. warranty_class is Business Manager's WarrantyClassIndex (0 to 3); meanings not yet confirmed.
+  - id: priority.warranty_class
+    area: priority
+    enabled: false
+    when: {warranty_class: {in: [1]}}
+    points: 10
+    note: Warranty job
+
+eligibility:
+  - id: skills.stream
+    area: skills_brand
+    enabled: true
+    type: stream_skill
+    note: Technician works this queue
+
+  - id: skills.brand
+    area: skills_brand
+    enabled: true
+    type: brand_skill
+    min_level: 1
+    unknown_brand: allow        # allow | deny: what to do when a job has no brand at all
+    note: Technician has this brand
+
+  - id: skills.exclusions
+    area: skills_brand
+    enabled: true
+    type: tech_excludes
+    note: No technician exclusion applies
+
+pin:
+  - id: continuity.already_allocated
+    area: continuity
+    enabled: true
+    type: preallocated
+    ignore_eligibility: true    # someone chose this technician in Business Manager on purpose
+    overflow_units: 0
+
+  # PLACEHOLDER. A job counts as rework when the same machine was completed within max_days_since.
+  - id: continuity.rework
+    area: continuity
+    enabled: true
+    type: continuity
+    sources: [parent, prior]    # parent = linked parent job; prior = same serial number and model
+    max_days_since: 90
+    ignore_eligibility: false
+    overflow_units: 0           # extra jobs above daily capacity allowed for rework
+
+score:
+  - id: skills.brand_strength
+    area: skills_brand
+    enabled: true
+    type: brand_level
+    weight: 2                   # points per brand level (1 to 3)
+    note: Brand strength
+
+  - id: balance.even_load
+    area: balance
+    enabled: true
+    type: load_balance
+    weight: 5                   # points lost at 100% of daily capacity
+    note: Lightest load
+
+  - id: balance.spread_hard_jobs
+    area: balance
+    enabled: true
+    type: spread_tag
+    tag: hard
+    weight: 1                   # points lost per hard job already given today
+    note: Spreads hard jobs
+
+  - id: balance.specialist_first
+    area: balance
+    enabled: true
+    type: prefer_specialist
+    weight: 1                   # favours technicians with fewer brands, keeping all-rounders free
+    note: Specialist first

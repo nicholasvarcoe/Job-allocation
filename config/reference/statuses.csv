@@ -1,0 +1,118 @@
+StatusCNTR,StatusName
+-1,New
+-8,Cancelled
+-2,Waiting Quote Acceptance
+-3,Quot Rejected - Dispose
+-4,Parts On Order
+-5,Parts In Stock
+-6,Completed
+2,Waiting Changeover
+3,Request Changeover
+5,To be Invoiced
+10,Queue
+11,Waiting Arrival
+18,Nes-warranty-waiting
+19,Awaiting Final Payment
+21,Test
+22,Issue Quote
+23,Ready For Pickup
+24,Accepted
+25,Call Back - Tech
+26,Message Left
+27,Quote Rejected - Reassemble
+28,Nes-Repaired Ready To Send
+29,Reassembled - Ready for Pickup
+30,RPS
+31,Quote Rejected - Salvage - OOW
+32,Wait Quote Fee
+34,To Prep For HN-Salvage
+35,OLD-BRC-Stock for sale
+36,Plumbing Pending
+37,Quote Rejected - Salvage - OOC
+38,BRC Stock Ready For Sale
+39,To Be Claimed
+41,NES Escalated Jobs TBA
+42,Recycling Bin
+44,Plumbing Completed
+47,NES-Completed to be invoiced
+48,Nes-Waiting T B A
+49,Old RPS (RIP)
+50,Freight Instructions to be sent
+51,eBay Listings
+52,Nes-Parts-on-order
+53,Nes-Waiting Arrival
+54,Nes-Queue
+55,Nes-Sent & To Be Claimed
+56,Nes-Request Changeover
+57,Nes-Waiting Changeover
+58,W0-waiting-on-Breville
+59,Nes-Cockraches T B A
+60,Book a service and repair
+64,Repair or Replace email sent
+67,Waiting Store email
+68,PCR waiting Accessories
+69,No Email address to be called
+71,Parts need to be added to system
+73,Awaiting W and EW approval
+74,Awaiting courier pickup
+75,NES-waiting-job-card
+77,Nes C/O Invoiced
+78,Nes- New
+79,eBay Returns
+80,Brightside waiting approval
+81,Test completed (Comp)
+82,Test-Nes-waiting-changeover
+83,Test OTR Completed
+84,Assess and Advise
+85,Test OTR allocated
+86,B2B New
+88,B2B to be repaired onsite
+89,B2B loaner sent
+91,B2B completed
+96,B2B invoiced
+97,To Be Sent
+98,Message Left Ready to Quote
+99,Ready for pickup to be called
+100,Brev Change over invoiced
+101,Test Nes-sent-to-be-claimed
+102,B2B Pending
+103,B2B Waiting to be destroyed
+104,B2B completed waiting loaner return
+105,B2B Workshop
+106,B2B allocated to tech
+107,B2B Delayed
+108,Nes-BrownBox-waiting-arrival
+109,B2B To be invoiced
+110,Test-OTR New
+111,Test-Nes-Q
+112,Nes-disposed-to-be-claimed
+113,Disposed to be claimed
+114,NES-send-empty-Bluebox
+115,Nespresso-changeover
+116,OTR-Completed
+117,OTR-TBA
+118,OTR-Waiting-for-parts
+119,OTR-Allocated
+120,OTR-New
+121,Nes-SMR
+122,NES-SMR-to be invoiced
+123,Nes Ship to HQ
+124,Nes Return unrepaired
+125,Nes Dispose Authorised
+126,Nes Repair authorised
+127,Nes-SMR-Invoiced
+128,Assurant salvage
+129,Nes-Decision-Pending
+130,WO-to-be-Claimed
+131,WO-waiting-acceptance
+132,OTR-Pending
+133,OTR-on-test
+134,NES-Holding-Pen
+135,On bench quote
+136,On bench repair
+137,Claim rejected reassmble and clean
+138,Meraki Queue
+139,Meraki refurbished to be invooiced
+140,meraki waiting to be refurbished
+141,Merakiuse for parts
+142,Meraki repair to be invoiced

@@ -1,0 +1,8 @@
+data/
+runs/
+config/settings.local.yaml
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/

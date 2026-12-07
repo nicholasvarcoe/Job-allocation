@@ -1,0 +1,281 @@
+# DRAFT roster, generated from Business Manager job history. Adam to correct.
+# Evidence: jobs created in the last 120 days, counted by the technician recorded on the job.
+# brands: level 3 = main brand, 2 = regular, 1 = occasional. Remove a brand to stop allocating it.
+# daily_capacity: jobs a day. Drafted from history; it includes work that did not come through Queue.
+# enabled: false = never allocated. Drafted false where history shows field or commercial work only.
+technicians:
+  - id: 64
+    name: Patrick H
+    enabled: true
+    streams: [main]
+    brands: {DeLonghi: 3, Breville: 2, Sunbeam: 1}
+    daily_capacity: 12
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 1060 jobs. DeLonghi 623, Breville 395, Sunbeam 36, (no brand) 4, Ariete 1. Streams: main 1060, nespresso 0, field 0.
+  - id: 68
+    name: Kevin Y
+    enabled: true
+    streams: [main, nespresso]
+    brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
+    daily_capacity: 7
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 616 jobs. Breville 485, DeLonghi 113, Nespresso 11, Meraki 7. Streams: main 544, nespresso 72, field 0.
+  - id: 57
+    name: Brian Z
+    enabled: true
+    streams: [main, nespresso]
+    brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 379 jobs. DeLonghi 215, Breville 61, Nespresso 48, Meraki 42, Fellow 7. Streams: main 331, nespresso 46, field 2.
+  - id: 18
+    name: Jeff N
+    enabled: true
+    streams: [main, nespresso]
+    brands: {DeLonghi: 3, Breville: 3}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 373 jobs. DeLonghi 187, Breville 177, Nespresso 9. Streams: main 342, nespresso 31, field 0.
+  - id: 84
+    name: JP R
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 338 jobs. Breville 233, DR.COFFEE 83, CoffeeZone 12, (no brand) 8, DeLonghi 2. Streams: main 329, nespresso 0, field 9.
+  - id: 20
+    name: Scott P
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3, Sunbeam: 1}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 326 jobs. Breville 302, Sunbeam 12, LELIT 5, (no brand) 2, Baratza 1. Streams: main 326, nespresso 0, field 0.
+  - id: 17
+    name: David L
+    enabled: true
+    streams: [main]
+    brands: {DeLonghi: 3}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 311 jobs. DeLonghi 310, SMEG 1. Streams: main 311, nespresso 0, field 0.
+  - id: 85
+    name: Saud A
+    enabled: true
+    streams: [main]
+    brands: {DeLonghi: 3}
+    daily_capacity: 4
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 309 jobs. DeLonghi 309. Streams: main 309, nespresso 0, field 0.
+  - id: 26
+    name: Bailey F
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 3
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 282 jobs. Breville 272, (no brand) 10. Streams: main 282, nespresso 0, field 0.
+  - id: 37
+    name: Peter E
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 3
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 259 jobs. Necta 54, (no brand) 29, LA CIMBALI 22, Rancilio 21, N and W 19. Streams: main 242, nespresso 0, field 17.
+  - id: 66
+    name: Khan Q
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3, DeLonghi: 2, Saeco: 1}
+    daily_capacity: 3
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 254 jobs. Breville 174, DeLonghi 43, Saeco 25, Gaggia 6, (no brand) 3. Streams: main 248, nespresso 6, field 0.
+  - id: 50
+    name: Victor F
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 3
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 220 jobs. Franke 70, LA CIMBALI 21, Wega 17, (no brand) 15, Lavazza 11. Streams: main 205, nespresso 0, field 15.
+  - id: 52
+    name: Hong D
+    enabled: true
+    streams: [main, nespresso]
+    brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
+    daily_capacity: 2
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 182 jobs. Breville 110, DeLonghi 55, Nespresso 16, (no brand) 1. Streams: main 147, nespresso 35, field 0.
+  - id: 70
+    name: Jasper N
+    enabled: true
+    streams: [main, nespresso]
+    brands: {DeLonghi: 3, Nespresso: 1}
+    daily_capacity: 2
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 169 jobs. DeLonghi 143, Nespresso 19, (no brand) 5, DeLonghi Prima Donna elite 1, Breville 1. Streams: main 145, nespresso 24, field 0.
+  - id: 22
+    name: Hien T
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 2
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 142 jobs. Necta 60, DR.COFFEE 16, (no brand) 13, Franke 12, Gaggia 8. Streams: main 126, nespresso 0, field 16.
+  - id: 90
+    name: Glenn L
+    enabled: true
+    streams: [main, nespresso]
+    brands: {Breville: 3}
+    daily_capacity: 2
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 141 jobs. Breville 139, (no brand) 2. Streams: main 108, nespresso 33, field 0.
+  - id: 33
+    name: Tim B
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 2
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 131 jobs. Franke 76, (no brand) 16, Necta 9, Saeco 7, LA CIMBALI 6. Streams: main 131, nespresso 0, field 0.
+  - id: 67
+    name: Harvey W
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 73 jobs. B2B NESPRESSO 41, DR.COFFEE 29, CoffeeZone 3. Streams: main 33, nespresso 0, field 40.
+  - id: 89
+    name: Kyle B
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 71 jobs. Breville 71. Streams: main 71, nespresso 0, field 0.
+  - id: 83
+    name: David K
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 33 jobs. Breville 32, (no brand) 1. Streams: main 33, nespresso 0, field 0.
+  - id: 58
+    name: Mike L
+    enabled: false
+    streams: []
+    brands: {}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 27 jobs. B2B NESPRESSO 19, DR.COFFEE 7, CoffeeZone 1. Streams: main 8, nespresso 0, field 19.
+  - id: 59
+    name: Jesse J
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 24 jobs. Breville 23, (no brand) 1. Streams: main 24, nespresso 0, field 0.
+  - id: 16
+    name: Jerome R
+    enabled: false
+    streams: []
+    brands: {}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 22 jobs. B2B NESPRESSO 22. Streams: main 0, nespresso 0, field 22.
+  - id: 3
+    name: Adam S
+    enabled: false
+    streams: [main]
+    brands: {}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 22 jobs. SMEG 7, DeLonghi 3, Fellow 3, Gaggia 2, PHILIPS 2. Streams: main 21, nespresso 1, field 0.
+  - id: 44
+    name: Anita S
+    enabled: true
+    streams: [main]
+    brands: {Breville: 3}
+    daily_capacity: 1
+    works: [mon, tue, wed, thu, fri]
+    leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
+    excludes: []         # e.g. - {tags: {has: hard}}
+    queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
+    # history: 21 jobs. Breville 21. Streams: main 21, nespresso 0, field 0.

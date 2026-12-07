@@ -1,0 +1,160 @@
+from datetime import date, datetime
+
+import pytest
+
+from allocator.conditions import matches
+from allocator.engine import ConfigError, Tech, allocate, validate_rules
+from allocator.jobs import redact, to_dt
+
+RUN = date(2026, 12, 7)  # a Monday
+
+RULES = {
+    "derive": [{"id": "d.hard", "area": "balance", "when": {"hours": {"gte": 2.5}}, "add_tags": ["hard"]}],
+    "hold": [{"id": "h.stale", "area": "data_quality", "when": {"age_days": {"gte": 60}}, "reason": "Stale"}],
+    "priority": [
+        {"id": "p.urgent", "area": "priority", "when": {"is_urgent": True}, "points": 50},
+        {"id": "p.age", "area": "priority", "type": "per_unit", "field": "age_days", "points_per_unit": 3, "max_points": 30},
+    ],
+    "eligibility": [
+        {"id": "e.stream", "area": "skills_brand", "type": "stream_skill"},
+        {"id": "e.brand", "area": "skills_brand", "type": "brand_skill"},
+    ],
+    "pin": [
+        {"id": "c.pre", "area": "continuity", "type": "preallocated", "ignore_eligibility": True},
+        {"id": "c.rework", "area": "continuity", "type": "continuity", "max_days_since": 90},
+    ],
+    "score": [
+        {"id": "s.brand", "area": "skills_brand", "type": "brand_level", "weight": 2},
+        {"id": "s.load", "area": "balance", "type": "load_balance", "weight": 5},
+    ],
+}
+
+
+def job(n, **kw):
+    base = {"job_id": n, "job_number": n, "status_id": 10, "status": "Queue", "stream": "main", "brand": "Breville",
+            "age_days": 1, "queue_entered": datetime(2026, 12, 6), "is_urgent": False, "hours": 1, "effort": 1,
+            "tags": [], "fault": ""}
+    return base | kw
+
+
+def techs():
+    return [Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=2),
+            Tech(id=2, name="Bob", streams=["main", "nespresso"], brands={"Breville": 1, "DeLonghi": 3}, daily_capacity=2)]
+
+
+def by_job(result):
+    return {a["job"]["job_number"]: a for a in result["assignments"]}
+
+
+def test_conditions():
+    rec = {"brand": "Breville", "age_days": 5, "fault": "Do NOT fix. Give to Brian", "tags": ["hard"], "model": None}
+    assert matches({"brand": "breville"}, rec)
+    assert matches({"brand": {"in": ["Sunbeam", "Breville"]}, "age_days": {"gte": 5}}, rec)
+    assert matches({"fault": {"regex": "do not fix|give to "}}, rec)
+    assert matches({"tags": {"has": "hard"}, "model": {"blank": True}}, rec)
+    assert matches({"any": [{"brand": "Saeco"}, {"age_days": {"lt": 10}}]}, rec)
+    assert not matches({"not": {"brand": "Breville"}}, rec)
+    assert not matches({"model": "BES920"}, rec)
+    with pytest.raises(ValueError):
+        matches({"brand": {"near": "x"}}, rec)
+
+
+def test_brand_skill_and_strength_decide():
+    r = allocate([job(1, brand="DeLonghi"), job(2, brand="Breville")], techs(), RULES, RUN)
+    a = by_job(r)
+    assert a[1]["tech"] == "Bob"          # only Bob has DeLonghi
+    assert a[2]["tech"] == "Ann"          # stronger Breville level
+    assert {"e.brand", "s.brand"} <= {x["rule"] for x in a[2]["applied"]}
+
+
+def test_capacity_is_enforced_and_reason_given():
+    r = allocate([job(n, brand="DeLonghi") for n in range(1, 4)], techs(), RULES, RUN)
+    assert len(r["assignments"]) == 2
+    assert r["unallocated"][0]["category"] == "capacity_full"
+    assert "capacity" in r["unallocated"][0]["reason"]
+
+
+def test_carry_over_counts_against_capacity():
+    r = allocate([job(1, brand="DeLonghi"), job(2, brand="DeLonghi")], techs(), RULES, RUN, carry_over={2: 1})
+    assert len(r["assignments"]) == 1 and len(r["unallocated"]) == 1
+
+
+def test_no_qualified_technician():
+    r = allocate([job(1, brand="Meraki")], techs(), RULES, RUN)
+    assert r["unallocated"][0]["category"] == "no_eligible_technician"
+    assert "Meraki" in r["unallocated"][0]["reason"]
+
+
+def test_hold_rule_flags_job():
+    r = allocate([job(1, age_days=400)], techs(), RULES, RUN)
+    assert r["held"][0]["reason"] == "Stale" and not r["assignments"]
+
+
+def test_priority_orders_jobs():
+    jobs = [job(1, brand="DeLonghi"), job(2, brand="DeLonghi"), job(3, brand="DeLonghi", is_urgent=True)]
+    r = allocate(jobs, techs(), RULES, RUN)
+    assert 3 in by_job(r) and len(r["unallocated"]) == 1
+
+
+def test_rework_goes_back_to_original_technician_before_others():
+    jobs = [job(1, is_urgent=True), job(2, is_urgent=True),
+            job(3, prior_tech_id=1, days_since_prior=20, prior_job_number=99)]
+    r = allocate(jobs, techs(), RULES, RUN)
+    a = by_job(r)
+    assert a[3]["tech"] == "Ann"
+    assert any(x["rule"] == "c.rework" and x.get("decisive") for x in a[3]["applied"])
+
+
+def test_rework_outside_window_is_ignored():
+    r = allocate([job(1, prior_tech_id=2, days_since_prior=200, prior_job_number=99)], techs(), RULES, RUN)
+    assert by_job(r)[1]["tech"] == "Ann"
+
+
+def test_rework_technician_on_leave_falls_back_with_note():
+    t = techs()
+    t[0].leave = [{"from": "2026-12-01", "to": "2026-12-11", "note": "annual leave"}]
+    r = allocate([job(1, prior_tech_id=1, days_since_prior=5, prior_job_number=99)], t, RULES, RUN)
+    a = by_job(r)[1]
+    assert a["tech"] == "Bob"
+    assert any("annual leave" in x["note"] for x in a["applied"])
+
+
+def test_preallocated_ignores_brand_skill():
+    r = allocate([job(1, brand="Fellow", preallocated_tech_id=2)], techs(), RULES, RUN)
+    assert by_job(r)[1]["tech"] == "Bob"
+
+
+def test_technician_not_working_that_day():
+    t = techs()
+    t[0].works = ["tue", "wed"]
+    r = allocate([job(1)], t, RULES, RUN)
+    assert by_job(r)[1]["tech"] == "Bob"
+    assert [x for x in r["technicians"] if x["name"] == "Ann"][0]["available"] is False
+
+
+def test_load_balances_between_equal_technicians():
+    t = [Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3}, daily_capacity=4),
+         Tech(id=2, name="Bob", streams=["main"], brands={"Breville": 3}, daily_capacity=4)]
+    r = allocate([job(n) for n in range(1, 5)], t, RULES, RUN)
+    assert sorted(x["jobs"] for x in r["technicians"]) == [2, 2]
+
+
+def test_every_job_ends_in_exactly_one_list():
+    jobs = [job(n, brand=b, age_days=d) for n, (b, d) in enumerate(
+        [("Breville", 1), ("DeLonghi", 2), ("Meraki", 1), ("Breville", 90), ("Breville", 3), ("DeLonghi", 0), ("DeLonghi", 1)], 1)]
+    r = allocate(jobs, techs(), RULES, RUN)
+    assert len(r["assignments"]) + len(r["unallocated"]) + len(r["held"]) == len(jobs)
+
+
+def test_unknown_rule_type_is_rejected():
+    bad = dict(RULES, score=[{"id": "s.x", "area": "balance", "type": "nope"}])
+    with pytest.raises(ConfigError):
+        validate_rules(bad)
+
+
+def test_zero_dates_and_redaction():
+    assert to_dt("00:00:00") is None and to_dt("0000-00-00 00:00:00") is None
+    assert to_dt("2026-12-07 09:04:06") == datetime(2026, 12, 7, 9, 4, 6)
+    out = redact("AUSPOST => 33JE4504734701000650801 leaking. Call 0412 345 678 <a.b@shop.com.au> Address: 1 High St")
+    assert "33JE4504734701000650801" in out and "leaking" in out
+    assert "0412" not in out and "shop.com.au" not in out and "High St" not in out
