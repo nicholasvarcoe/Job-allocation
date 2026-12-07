@@ -26,7 +26,7 @@ technicians:
     bench_share: 1.0  # full-time bench
     pace: 0.65        # 272 jobs
     paid_hours: 10.4   # Nick, 07/12/2026: he normally works 50 to 54 hours a week. 52 / 5 days
-    works_from_queue: true   # Nick, 07/12/2026: everyone else is allocated first; Patrick works from what is left in Queue
+    works_from_queue: false  # Tried and backed out 07/12/2026 (Nick). Patrick is allocated like everyone else until his role is decided
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
