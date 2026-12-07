@@ -48,7 +48,7 @@ derive:
   # CONFIRMED by Nick 07/12/2026: Nespresso work is done at a different factory. Kevin Y, Jeff N, Brian Z, Hong D and
   # Glenn L work there. From the status history (12/10 to 04/12/2026) that factory does every Nes-Queue job and every
   # capsule machine booked in the main Queue (model numbers starting EN, BNE, BVE, BNV, BEC, GCV, GDV). The main
-  # workshop does none of those. Fellow and Meraki are Brian Z's brands, so they are placed there too (DRAFT).
+  # workshop does none of those. Fellow and Meraki are Brian Z's brands, so they are placed there too (confirmed by Nick 07/12/2026).
   - id: site.nespresso_factory
     area: skills_brand
     enabled: true
