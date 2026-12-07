@@ -154,17 +154,57 @@ def apply_priority(job: dict, rules: list[dict]) -> tuple[float, list[dict]]:
     for r in rules:
         if not matches(r.get("when"), job):
             continue
+        note = r.get("note") or r.get("description") or r["id"]
         if r.get("type") == "per_unit":
             value = job.get(r["field"])
             if is_blank(value):
                 continue
             pts = min(float(value) * float(r["points_per_unit"]), float(r.get("max_points", 1e9)))
+        elif r.get("type") == "turnaround":
+            tat = _turnaround(r, job)
+            if tat is None:
+                continue
+            pts = tat.pop("points")
+            job["tat"] = tat
+            for tag in ("tat_at_risk", "tat_overdue"):
+                if tag in job["tags"]:
+                    job["tags"].remove(tag)
+            if tat["status"] in ("overdue", "due", "at_risk"):
+                job["tags"].append("tat_overdue" if tat["status"] == "overdue" else "tat_at_risk")
+            note = f"{note}: {tat['label']}"
         else:
             pts = float(r.get("points", 0))
         if pts:
             total += pts
-            applied.append(_applied(r, r.get("note") or r.get("description") or r["id"], points=round(pts, 2)))
+            applied.append(_applied(r, note, points=round(pts, 2)))
     return total, applied
+
+
+def _turnaround(rule: dict, job: dict) -> dict | None:
+    """Points that rise from base_points on arrival to max_points at the turnaround target.
+
+    Days are counted from the day the job entered Queue (the day the machine arrived).
+    """
+    business = rule.get("day_count", "business") == "business"
+    used = job.get("business_days" if business else "age_days")
+    if is_blank(used):
+        return None
+    target = float((rule.get("targets_by_account") or {}).get(job.get("account"), rule["target_days"]))
+    base, top = float(rule.get("base_points", 0)), float(rule["max_points"])
+    used = float(used)
+    left = target - used
+    pts = top if target <= 0 else base + (top - base) * min(1.0, max(0.0, used / target))
+    unit = "business day" if business else "day"
+    plural = lambda n: f"{n:g} {unit}{'' if n == 1 else 's'}"  # noqa: E731
+    if left < 0:
+        status, label = "overdue", f"{plural(-left)} over the {target:g}-day target"
+    elif left == 0:
+        status, label = "due", f"due today (day {target:g} of {target:g})"
+    else:
+        status = "at_risk" if left <= float(rule.get("at_risk_days_left", 1)) else "on_track"
+        label = f"{plural(left)} left of {target:g}"
+    return {"rule": rule["id"], "target_days": target, "days_used": used, "days_left": left,
+            "day_count": "business" if business else "calendar", "status": status, "label": label, "points": pts}
 
 
 # ---------------------------------------------------------------- technician-level rule types
@@ -238,6 +278,14 @@ def validate_rules(doc: dict) -> None:
     for r in _rules(doc, "priority"):
         if r.get("type") == "per_unit" and not ({"field", "points_per_unit"} <= r.keys()):
             raise ConfigError(f"Rule {r['id']}: per_unit needs 'field' and 'points_per_unit'")
+        if r.get("type") == "turnaround":
+            if not ({"target_days", "max_points"} <= r.keys()):
+                raise ConfigError(f"Rule {r['id']}: turnaround needs 'target_days' and 'max_points'")
+            if r.get("day_count", "business") not in ("business", "calendar"):
+                raise ConfigError(f"Rule {r['id']}: day_count must be 'business' or 'calendar'")
+        if r.get("type") not in (None, "flat", "per_unit", "turnaround"):
+            raise ConfigError(f"Rule {r['id']}: unknown priority type '{r.get('type')}'. "
+                              f"Available: per_unit, turnaround, or leave type out for flat points")
     for section in ("derive", "hold"):
         _rules(doc, section)
 

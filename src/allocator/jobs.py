@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from .datasource import Extract
@@ -61,6 +61,30 @@ def to_dt(value: Any) -> datetime | None:
     return None
 
 
+def holiday_set(values: Any) -> set[date]:
+    """Public holidays from settings: ISO dates (2026-12-25) or dd/mm/yyyy text."""
+    out = set()
+    for v in values or []:
+        d = to_dt(v)
+        if d:
+            out.add(d.date())
+    return out
+
+
+def business_days_between(start: date, end: date, holidays: set[date] | None = None) -> int:
+    """Working days (Mon to Fri, less public holidays) from start up to, not including, end.
+
+    A machine that arrives Friday is on day 1 on Monday; one that arrives Monday is on day 0 that Monday.
+    """
+    holidays = holidays or set()
+    n, d = 0, start
+    while d < end:
+        if d.weekday() < 5 and d not in holidays:
+            n += 1
+        d += timedelta(days=1)
+    return n
+
+
 _EMAIL = re.compile(r"<?[\w.+-]+@[\w-]+(\.[\w-]+)+>?")
 _PHONE = re.compile(r"(?<![\dA-Za-z])(?:\+?61[ -]?|\(?0)[2-478]\)?(?:[ -]?\d){8}(?![\dA-Za-z])")
 
@@ -106,6 +130,7 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
     accounts = {int(k): v for k, v in (settings.get("accounts") or {}).items()}
     aliases = {str(k).casefold(): v for k, v in (settings.get("brand_aliases") or {}).items()}
     default_effort = float((settings.get("capacity") or {}).get("default_effort", 1))
+    holidays = holiday_set((settings.get("business") or {}).get("public_holidays"))
     scrub = redact if (settings.get("privacy") or {}).get("redact_contact_details", True) else (lambda t: t)
 
     prior_by_job: dict[int, list[dict]] = {}
@@ -145,6 +170,7 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
             "date_in": to_dt(row.get("DateIn")),
             "queue_entered": entered,
             "age_days": (run_date - entered.date()).days if entered else None,
+            "business_days": business_days_between(entered.date(), run_date, holidays) if entered else None,
             "account_id": account_id,
             "account": accounts.get(account_id) if account_id else None,
             "manufacturer": manufacturer,

@@ -158,3 +158,63 @@ def test_zero_dates_and_redaction():
     out = redact("AUSPOST => 33JE4504734701000650801 leaking. Call 0412 345 678 <a.b@shop.com.au> Address: 1 High St")
     assert "33JE4504734701000650801" in out and "leaking" in out
     assert "0412" not in out and "shop.com.au" not in out and "High St" not in out
+
+
+# ---------------------------------------------------------------- warranty turnaround
+
+TAT_RULE = {"id": "p.tat", "area": "priority", "type": "turnaround", "when": {"tags": {"has": "warranty"}},
+            "target_days": 5, "base_points": 10, "max_points": 45, "note": "Warranty turnaround"}
+
+
+def test_business_days_skip_weekends_and_holidays():
+    from allocator.jobs import business_days_between
+    assert business_days_between(date(2026, 12, 7), date(2026, 12, 7)) == 0     # Monday to the same Monday
+    assert business_days_between(date(2026, 12, 4), date(2026, 12, 7)) == 1     # Friday to Monday
+    assert business_days_between(date(2026, 12, 5), date(2026, 12, 7)) == 0     # Saturday to Monday
+    assert business_days_between(date(2026, 11, 30), date(2026, 12, 7)) == 5    # Monday to next Monday
+    assert business_days_between(date(2026, 11, 30), date(2026, 12, 7), {date(2026, 12, 1)}) == 4
+
+
+def test_turnaround_points_rise_to_the_target_and_cap():
+    from allocator.engine import apply_priority
+    expected = {0: 10, 1: 17, 2: 24, 3: 31, 4: 38, 5: 45, 9: 45}
+    status = {0: "on_track", 3: "on_track", 4: "at_risk", 5: "due", 9: "overdue"}
+    for days, points in expected.items():
+        j = job(1, business_days=days, tags=["warranty"])
+        total, applied = apply_priority(j, [TAT_RULE])
+        assert total == points
+        assert applied[0]["rule"] == "p.tat"
+        if days in status:
+            assert j["tat"]["status"] == status[days]
+    assert "tat_overdue" in job_tags(9) and "tat_at_risk" in job_tags(5) and not job_tags(2)
+
+
+def job_tags(days):
+    from allocator.engine import apply_priority
+    j = job(1, business_days=days, tags=["warranty"])
+    apply_priority(j, [TAT_RULE])
+    return [t for t in j["tags"] if t.startswith("tat_")]
+
+
+def test_turnaround_ignores_non_warranty_and_honours_account_target():
+    from allocator.engine import apply_priority
+    total, applied = apply_priority(job(1, business_days=5), [TAT_RULE])
+    assert total == 0 and applied == []
+    rule = TAT_RULE | {"targets_by_account": {"Nespresso": 2}}
+    j = job(1, business_days=2, tags=["warranty"], account="Nespresso")
+    total, _ = apply_priority(j, [rule])
+    assert total == 45 and j["tat"]["status"] == "due" and j["tat"]["target_days"] == 2
+
+
+def test_overdue_warranty_job_is_placed_before_an_older_private_job():
+    rules = RULES | {"priority": RULES["priority"] + [TAT_RULE]}
+    jobs = [job(1, age_days=9), job(2, age_days=7, business_days=5, tags=["warranty"]), job(3, is_urgent=True, age_days=0)]
+    r = allocate(jobs, techs()[:1], rules, RUN)          # one technician, capacity 2
+    assert sorted(by_job(r)) == [2, 3]
+    assert [u["job"]["job_number"] for u in r["unallocated"]] == [1]
+
+
+def test_turnaround_rule_needs_its_settings():
+    bad = RULES | {"priority": [{"id": "p.bad", "area": "priority", "type": "turnaround"}]}
+    with pytest.raises(ConfigError):
+        validate_rules(bad)

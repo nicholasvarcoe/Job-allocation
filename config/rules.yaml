@@ -14,7 +14,8 @@
 #
 # Job fields you can use in "when":
 #   stream (main | nespresso), status_id, brand, manufacturer, model, product_type_id, account, account_id,
-#   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, age_days, priority,
+#   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, priority,
+#   age_days (calendar days since the job entered Queue), business_days (Mon to Fri, less public holidays),
 #   parts_status (none_listed | in_stock | waiting), preallocated_tech_id, parent_job_number,
 #   days_since_parent, prior_job_number, days_since_prior, shelf_location, fault, tags, effort
 # Tests: value | {in: [..]} | {not_in: [..]} | {gte: n} | {gt: n} | {lte: n} | {lt: n} |
@@ -42,6 +43,14 @@ derive:
     when: {brand: {blank: true}, fault: {contains: "NESPRESSO"}}
     set: {brand: Nespresso}
     note: Brand read from the job text (Nespresso)
+
+  # CONFIRMED by Nick 07/12/2026: a job charged to a manufacturer account is a warranty job.
+  - id: warranty.manufacturer_account
+    area: priority
+    enabled: true
+    when: {account: {in: ["De'Longhi", Breville, Nespresso]}}
+    add_tags: [warranty]
+    note: Warranty job (manufacturer account)
 
   # PLACEHOLDER. What makes a job "hard"? Here: a labour allowance of 2.5 hours or more.
   - id: balance.tag_hard_jobs
@@ -100,18 +109,30 @@ priority:
     points: 30
     note: Repeat repair
 
-  # PLACEHOLDER for the De'Longhi turnaround targets.
-  - id: priority.delonghi_account
+  # Warranty turnaround (TAT). Target CONFIRMED by Nick 07/12/2026: 5 business days from the machine
+  # arriving to the repair being completed. Points are PLACEHOLDERS for Adam.
+  # Points rise in a straight line from base_points on the day of arrival to max_points at the target,
+  # and stay at max_points once overdue. With 10 and 45: day 0 = 10, 1 = 17, 2 = 24, 3 = 31, 4 = 38, 5+ = 45.
+  # max_points sits just under priority.urgent (50), so an overdue warranty job ranks below an urgent job.
+  - id: priority.warranty_turnaround
     area: priority
     enabled: true
-    when: {account: "De'Longhi"}
-    points: 20
-    note: De'Longhi account (turnaround target)
+    type: turnaround
+    when: {tags: {has: warranty}}
+    target_days: 5
+    targets_by_account: {}    # optional override per account, for example {Nespresso: 3}
+    day_count: business       # business (Mon to Fri, less public holidays in settings.yaml) | calendar
+    at_risk_days_left: 1      # the email marks the job "TAT 1 DAY" at this many days left or fewer
+    base_points: 10
+    max_points: 45
+    note: Warranty turnaround
 
+  # Non-warranty jobs: points for days on hand. Warranty jobs get their points from the turnaround rule above.
   - id: priority.age_in_queue
     area: priority
     enabled: true
     type: per_unit
+    when: {not: {tags: {has: warranty}}}
     field: age_days
     points_per_unit: 3
     max_points: 30

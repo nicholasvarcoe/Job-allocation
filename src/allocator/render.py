@@ -44,6 +44,37 @@ def _priority_notes(applied: list[dict]) -> str:
     return ", ".join(a["note"] for a in applied if a["area"] == "priority" and "points" in a)
 
 
+def _tat_marker(tat: dict | None) -> str:
+    if not tat:
+        return ""
+    if tat["status"] == "overdue":
+        return "TAT OVERDUE"
+    if tat["status"] == "due":
+        return "TAT DUE"
+    if tat["status"] == "at_risk":
+        return f"TAT {tat['days_left']:g} DAY" + ("" if tat["days_left"] == 1 else "S")
+    return ""
+
+
+def _tat_summary(result: dict) -> dict | None:
+    """Warranty turnaround position across the jobs the rules could allocate (flagged jobs left out)."""
+    rows = [(e["job"]["tat"], True) for e in result["assignments"] if e["job"].get("tat")]
+    rows += [(e["job"]["tat"], False) for e in result["unallocated"] if e["job"].get("tat")]
+    if not rows:
+        return None
+    pressing = [(t, placed) for t, placed in rows if t["status"] in ("overdue", "due", "at_risk")]
+    targets = sorted({t["target_days"] for t, _ in rows})
+    return {
+        "jobs": len(rows), "allocated": sum(1 for _, placed in rows if placed),
+        "overdue": sum(1 for t, _ in rows if t["status"] == "overdue"),
+        "due": sum(1 for t, _ in rows if t["status"] == "due"),
+        "at_risk": sum(1 for t, _ in rows if t["status"] == "at_risk"),
+        "pressing": len(pressing), "pressing_allocated": sum(1 for _, placed in pressing if placed),
+        "target": " or ".join(f"{x:g}" for x in targets),
+        "unit": "business days" if rows[0][0]["day_count"] == "business" else "days",
+    }
+
+
 def _job_view(entry: dict, fault_chars: int) -> dict:
     j = entry["job"]
     fault = " ".join((j.get("fault") or "").split())
@@ -54,6 +85,7 @@ def _job_view(entry: dict, fault_chars: int) -> dict:
         "priority": fmt_num(j.get("priority", 0)), "priority_notes": _priority_notes(entry["applied"]),
         "fault": fault[:fault_chars] + ("..." if len(fault) > fault_chars else ""),
         "tags": j.get("tags") or [], "urgent": j.get("is_urgent"),
+        "tat": _tat_marker(j.get("tat")), "tat_status": (j.get("tat") or {}).get("status"),
         "why": _why(entry["applied"]) if "tech" in entry else "", "reason": entry.get("reason", ""),
         "rules": ", ".join(dict.fromkeys(a["rule"] for a in entry["applied"])),
     }
@@ -94,6 +126,7 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
         "unallocated_capacity": [u for u in unalloc if u["category"] == "capacity_full"],
         "unallocated_no_tech": [u for u in unalloc if u["category"] == "no_eligible_technician"],
         "held_groups": held_groups, "away": away,
+        "tat": _tat_summary(result),
         "run_id": meta.get("run_id"), "fingerprint": meta.get("fingerprint"), "source": meta.get("source"),
         "placeholder_rules": meta.get("placeholder_rules", True),
     }
@@ -115,7 +148,9 @@ def render_text(context: dict) -> str:
     lines = [f"Job allocation proposal for {context['day']} {context['run_date']}",
              f"{context['allocated']} of {context['total']} jobs allocated to {context['active_techs']} technicians.",
              f"Not allocated: {context['capacity_full']} over capacity, {context['no_tech']} with no qualified technician.",
-             f"Flagged for review: {context['held']}.", "",
+             f"Flagged for review: {context['held']}.",
+             *([f"Warranty turnaround: {context['tat']['pressing']} job(s) at or near the target, "
+                f"{context['tat']['pressing_allocated']} allocated today."] if context.get("tat") else []), "",
              "Proposal only. Nothing has been changed in Business Manager.", ""]
     for t in context["techs"]:
         if t["job_list"]:

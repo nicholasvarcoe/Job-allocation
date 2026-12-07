@@ -4,6 +4,7 @@
 business:
   name: Bravo Repair Centre
   timezone: Australia/Sydney
+  public_holidays: []      # dates left out of business-day counts, for example [2026-12-25, 2026-12-28]
 
 schedule:                 # used by the scheduler set-up in the README; the program itself runs when called
   send_time: "06:00"      # Sydney time. Proposal must arrive before 6:30am.

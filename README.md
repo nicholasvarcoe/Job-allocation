@@ -146,7 +146,7 @@ Adding or changing a rule needs no code change, as long as it uses an existing r
 
 | Section | Types |
 |---|---|
-| `derive`, `hold`, `priority` | Any condition (`when:`). `priority` also has `type: per_unit` for points per day, hour and so on |
+| `derive`, `hold`, `priority` | Any condition (`when:`). `priority` also has `type: per_unit` (points per day, hour and so on) and `type: turnaround` (points that rise as a job nears its turnaround target) |
 | `eligibility` | `stream_skill`, `brand_skill`, `tech_excludes` |
 | `pin` | `preallocated`, `continuity` |
 | `score` | `brand_level`, `load_balance`, `spread_tag`, `prefer_specialist` |
@@ -161,6 +161,20 @@ Conditions are written in YAML. The job fields and tests available are listed at
   points: 20
   note: Square Trade urgent job
 ```
+
+### Warranty turnaround
+
+A job charged to a manufacturer account (De'Longhi, Breville, Nespresso) is tagged `warranty`. The rule `priority.warranty_turnaround` then scores it against the turnaround target.
+
+| Setting | Value now | Meaning |
+|---|---|---|
+| `target_days` | 5 | Days from the machine arriving to the repair being completed. Confirmed by Nick |
+| `targets_by_account` | none | Optional different target for one account |
+| `day_count` | business | Monday to Friday, less `business.public_holidays` in `settings.yaml` |
+| `base_points`, `max_points` | 10, 45 | Points on the day of arrival, and at or past the target. Placeholders for Adam |
+| `at_risk_days_left` | 1 | The email marks the job from this many days left |
+
+The clock starts on the day the job entered Queue. The email shows `TAT 1 DAY`, `TAT DUE` or `TAT OVERDUE` under the job number, and a summary line above the technician table. Non-warranty jobs keep the days-in-Queue rule (`priority.age_in_queue`).
 
 A new rule *type* (a new kind of logic) is a small function in `src/allocator/engine.py`.
 

@@ -4,7 +4,7 @@
 {% macro job_rows(jobs, mode) %}
   {% for j in jobs %}
   <tr>
-    <td style="{{ td }}"><b>{{ j.number }}</b>{% if j.urgent %}<br><span style="font-size:11px;font-weight:bold;color:{{ warn }};">URGENT</span>{% endif %}</td>
+    <td style="{{ td }}"><b>{{ j.number }}</b>{% if j.urgent %}<br><span style="font-size:11px;font-weight:bold;color:{{ warn }};">URGENT</span>{% endif %}{% if j.tat %}<br><span style="font-size:11px;font-weight:bold;color:{{ "#a12622" if j.tat_status == "overdue" else warn }};white-space:nowrap;">{{ j.tat }}</span>{% endif %}</td>
     <td style="{{ td }}">{{ j.brand }}{% if j.model %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.model }}</span>{% endif %}</td>
     <td style="{{ td }}">{{ j.queue }}{% if j.account %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.account }}</span>{% endif %}</td>
     {% if mode == "held" %}
@@ -22,7 +22,7 @@
 {% macro job_table(jobs, mode) %}
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;table-layout:fixed;margin:0 0 18px 0;">
   <tr>
-    <th style="{{ th }}width:58px;">Job</th>
+    <th style="{{ th }}width:80px;">Job</th>
     <th style="{{ th }}width:124px;">Brand and model</th>
     <th style="{{ th }}width:78px;">Queue</th>
     {% if mode == "held" %}<th style="{{ th }}width:76px;">In Queue since</th>
@@ -64,6 +64,14 @@
     {% if not loop.last %}<td width="8" style="font-size:0;">&nbsp;</td>{% endif %}
     {% endfor %}
   </tr></table>
+
+  {% if tat %}
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:20px;"><tr><td style="border:1px solid {{ line }};border-left:4px solid {{ warn if tat.pressing else line }};padding:8px 12px;font-size:13px;">
+    <b>Warranty turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
+    {{ tat.jobs }} warranty job{{ "" if tat.jobs == 1 else "s" }} to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
+    {% if tat.pressing %}{{ tat.pressing_allocated }} of those {{ tat.pressing }} {{ "is" if tat.pressing_allocated == 1 else "are" }} allocated today.{% endif %}
+  </td></tr></table>
+  {% endif %}
 
   <div style="font-size:16px;font-weight:bold;margin:0 0 6px 0;">Load by technician</div>
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-bottom:24px;">
@@ -127,7 +135,7 @@
 
   <div style="border-top:1px solid {{ line }};padding-top:10px;font-size:12px;color:{{ muted }};">
     {% if placeholder_rules %}Rules, skills and capacities are first drafts and have not been confirmed by Adam.<br>{% endif %}
-    Run {{ run_id }} &middot; config {{ fingerprint }} &middot; source {{ source }} &middot; "Days" is days since the job entered Queue.
+    Run {{ run_id }} &middot; config {{ fingerprint }} &middot; source {{ source }} &middot; "Days" is calendar days since the job entered Queue, which is the day the machine arrived. Warranty turnaround counts business days from the same date.
   </div>
 </td></tr></table>
 </body>

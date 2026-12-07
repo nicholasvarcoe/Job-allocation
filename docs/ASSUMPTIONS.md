@@ -11,6 +11,8 @@ Phase 1, as at 07/12/2026. Dry run: `samples/proposal_2026-12-07.html`.
 | Over capacity, stay in Queue | 47 |
 | Flagged for review | 27 (26 stale, 1 handling instruction) |
 | Sent back to a previous technician | 11 (7 rework, 4 already allocated in Business Manager) |
+| Warranty jobs to allocate | 61. None overdue, 3 due today, 1 with one day left. All 4 allocated |
+| By queue | Main 47 of 66 allocated. Nespresso 12 of 40 |
 | Database writes | 0 |
 
 Every enabled technician ends the run at 100% of drafted capacity. The drafted capacities add to 59 jobs a day against 106 current jobs, so capacity, not skill, is what limits the proposal.
@@ -40,7 +42,9 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 | 6 | A job is rework when the same machine was completed in the last 90 days | A wider window sends more jobs back to the original technician |
 | 7 | A job in Queue for 60 days or more is stale and is flagged, not allocated | 26 jobs today, dated 2017 to 2022 |
 | 8 | "Hard" job = labour allowance of 2.5 hours or more | Placeholder only, to show the balance rule working |
-| 9 | Priority points: urgent 50, repeat repair 30, De'Longhi account 20, 3 a day in Queue up to 30 | Placeholders for Adam |
+| 9 | Priority points: urgent 50, repeat repair 30, warranty turnaround 10 rising to 45 at the target, other jobs 3 a day in Queue up to 30 | Placeholders for Adam |
+| 9a | A warranty job is any job charged to De'Longhi, Breville or Nespresso (confirmed by Nick). Target is 5 business days, arrival to repair completed (confirmed by Nick) | An in-warranty job booked under a private customer is not treated as warranty |
+| 9b | The turnaround clock starts the day the job entered Queue | Right for 104 of 107 live jobs. A job that sat in another status after arriving shows fewer days than it has really had |
 | 10 | One job uses one unit of capacity | No allowance yet for long jobs |
 | 11 | Carry-over is zero | Correct until technician queue statuses exist in Phase 2 |
 | 12 | The proposal is for the run date, built from whatever is in Queue at 6:00am | Jobs checked in later that day wait for the next run |
@@ -51,14 +55,15 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 |---|---|---|---|
 | 1 | **Power BI integration method.** A dataset the program queries, or a refreshed file it reads? | It is the only thing between manual runs and a 6:00am schedule | Ask whoever maintains the Power BI model which is simpler. Either fits the existing data source interface |
 | 2 | **Where the scheduled job runs** | Needs a machine that is on at 6:00am and can reach the data and a mail server | Decide with decision 1 |
-| 3 | **Nespresso queue.** Share technician capacity with the main queue, or ring-fence it? | Under the placeholder rules main-queue jobs outrank Nespresso jobs: 9 of 40 current Nes-Queue jobs were allocated, against 50 of 66 main | Adam to say how he splits it today. Either answer is a config change |
+| 3 | **Nespresso queue.** Share technician capacity with the main queue, or ring-fence it? | Under the placeholder rules main-queue jobs outrank Nespresso jobs: 12 of 40 current Nes-Queue jobs were allocated, against 47 of 66 main | Adam to say how he splits it today. Either answer is a config change |
 | 4 | **Adam's review of the roster draft** | Skills, brands, capacities and who is in scope are all inferred | Walk him through `config/technicians.yaml` with the sample email beside it |
 | 5 | **The 26 stale jobs** | They sit in Queue and will be flagged every morning until closed | Review once and move them to their true status in Business Manager |
 | 6 | **Pre-allocated jobs.** Should a technician already set on a queued job always be honoured? | Four Fellow jobs were pre-set to Brian Z and took all his capacity, which left an urgent Meraki job (790304) unallocated | Keep honouring them, and let Adam decide whether they may exceed capacity |
-| 7 | **Meaning of warranty class 0 to 3** | 14 of the main-queue jobs are class 3 and most urgent jobs are class 3. A warranty priority rule is in the config but switched off | Adam or Sam to confirm |
+| 7 | **Meaning of warranty class 0 to 3** | Warranty is now read from the manufacturer account, so this no longer blocks anything. The class may still identify in-warranty jobs booked under private customers: 14 main-queue jobs are class 3 | Adam or Sam to confirm when convenient |
 | 8 | **Mail sender for the scheduled run** | The program sends by SMTP and needs an account | A shared mailbox, not a personal one |
-| 9 | **Repository home** | The code is committed locally only. This session cannot create a GitHub repository | Create an empty private repository and I will push to it |
-| 10 | **Shape of the days-on-hand rule.** Today: 3 points a day, capped at 30 (10 days) | With the cap, an old job never outranks an urgent job (50), and a De'Longhi job on hand 4 days (32) outranks any other job however old (30) | Adam to choose: keep the cap, remove it, or score against a turnaround target per account. Decide after a week of shadow runs |
+| 9 | **Repository home** | Nick created `nicholasvarcoe/Job-allocation` | See the hand-over message for push status |
+| 10 | **Turnaround points.** Warranty jobs score 10 on arrival rising to 45 at 5 business days. Other jobs score 3 a day, capped at 30 | An overdue warranty job ranks under an urgent job (50) and over any non-warranty job. The target is to *complete* by day 5, so a job first allocated on day 5 will probably miss | Adam to set the points, and to say by which day a warranty job must be on a bench to finish in time |
+| 11 | **Public holidays** | Business-day counts ignore public holidays until the dates are listed in `settings.yaml` | Add the NSW dates for the Christmas period before the first live run |
 
 ## Questions for Intelogy before Phase 2
 
@@ -71,6 +76,6 @@ Every enabled technician ends the run at 100% of drafted capacity. The drafted c
 
 - Fault text is free text. Emails, phone numbers and pasted contact blocks are stripped, but a customer name written in the fault text would still show.
 - The parts rule is in place but has nothing to act on, because queued jobs have no part lines.
-- No public holiday calendar. The run would go ahead on a weekday public holiday.
+- No public holiday calendar is loaded. The run would go ahead on a weekday public holiday, and turnaround counts treat it as a working day.
 - The dry run used an export taken about 1:00pm on Monday 07/12/2026. 58 of the 107 live jobs entered Queue that same day. A 6:00am export will show a different Queue, so treat the over-capacity count as indicative only.
 - The email is tested in a browser only. It uses tables and inline styles for Outlook, but has not been viewed in Outlook yet.
