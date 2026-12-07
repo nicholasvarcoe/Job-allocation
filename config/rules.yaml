@@ -201,6 +201,8 @@ eligibility:
     note: No technician exclusion applies
 
 pin:
+  # CONFIRMED by Nick 07/12/2026: a job already assigned to a technician in Business Manager takes precedence,
+  # ahead of urgent jobs.
   - id: continuity.already_allocated
     area: continuity
     enabled: true
