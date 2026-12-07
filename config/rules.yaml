@@ -14,6 +14,7 @@
 #
 # Job fields you can use in "when":
 #   stream (main | nespresso), status_id, brand, manufacturer, model, product_type_id, account, account_id,
+#   account_group (manufacturer | extended | other, from the account lists in settings.yaml),
 #   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, priority,
 #   age_days (calendar days since the job entered Queue), business_days (Mon to Fri, less public holidays),
 #   site (main unless a derive rule sets it), parts_status (none_listed | in_stock | waiting),
@@ -67,6 +68,16 @@ derive:
     when: {account: {in: ["De'Longhi", Breville, Nespresso]}}
     add_tags: [warranty]
     note: Warranty job (manufacturer account)
+
+  # Nick 07/12/2026: Square Trade and account 10241 are extended warranty, paid at a fixed price per job.
+  # The tag gives these jobs their own bench-hour estimates and their own line in the email. It changes no priority
+  # and no eligibility: Queue order and who gets the job are as before.
+  - id: warranty.extended_account
+    area: other
+    enabled: true
+    when: {account_group: extended}
+    add_tags: [extended_warranty]
+    note: Extended warranty job (fixed price)
 
   # PLACEHOLDER. What makes a job "hard"? Here: a labour allowance of 2.5 hours or more.
   - id: balance.tag_hard_jobs

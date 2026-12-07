@@ -128,6 +128,7 @@ def _parts_status(job_row: dict, part_rows: list[dict]) -> str:
 def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[str, Any]]:
     statuses = {int(k): v for k, v in settings["queue"]["statuses"].items()}
     accounts = {int(k): v for k, v in (settings.get("accounts") or {}).items()}
+    extended = {int(k): v for k, v in (settings.get("extended_warranty") or {}).items()}
     aliases = {str(k).casefold(): v for k, v in (settings.get("brand_aliases") or {}).items()}
     capacity = settings.get("capacity") or {}
     # In bench hours the effort comes from the fix-time table after the derive rules have run (engine.allocate).
@@ -174,7 +175,8 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
             "age_days": (run_date - entered.date()).days if entered else None,
             "business_days": business_days_between(entered.date(), run_date, holidays) if entered else None,
             "account_id": account_id,
-            "account": accounts.get(account_id) if account_id else None,
+            "account": (accounts.get(account_id) or extended.get(account_id)) if account_id else None,
+            "account_group": ("manufacturer" if account_id in accounts else "extended" if account_id in extended else "other"),
             "manufacturer": manufacturer,
             "brand": brand,
             "model": clean(row.get("ModelNumber")),

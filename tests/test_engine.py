@@ -378,3 +378,15 @@ def test_jobs_go_only_to_technicians_at_their_site():
     left = {u["job"]["job_number"]: u for u in res["unallocated"]}
     assert set(left) == {3, 4} and all(u["category"] == "capacity_full" for u in left.values())   # never to Ann
     assert jobs[1]["site"] == "nespresso" and jobs[0]["site"] == "main"
+
+
+def test_fix_times_extended_warranty_class():
+    from allocator.effort import FixTimes
+
+    ft = FixTimes({"default": {"warranty": 0.9, "extended": 1.0, "other": 1.4},
+                   "brands": {"Breville": {"extended": 1.1, "other": 1.6}}})
+    assert ft.hours({"model": "X1", "brand": "Breville", "tags": ["extended_warranty"]}) == (1.1, "brand")
+    assert ft.hours({"model": "X1", "brand": "Sunbeam", "tags": ["extended_warranty"]}) == (1.0, "average")
+    # A table built before the class existed: extended warranty falls back to the "other" figure.
+    old = FixTimes({"default": {"warranty": 0.9, "other": 1.3}})
+    assert old.hours({"model": None, "brand": None, "tags": ["extended_warranty"]}) == (1.3, "average")

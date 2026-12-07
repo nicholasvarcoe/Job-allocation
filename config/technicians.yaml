@@ -82,7 +82,7 @@ technicians:
     brands: {Breville: 3}
     daily_capacity: 4
     bench_share: 1.0  # full-time bench
-    pace: 1.25        # 63 jobs
+    pace: 1.35        # 63 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -95,7 +95,7 @@ technicians:
     brands: {Breville: 3, Sunbeam: 1}
     daily_capacity: 4
     bench_share: 0.7  # Nick, 07/12/2026: 70% confirmed. He also hands out jobs to Kyle B, Jesse J and JP R, and that is to continue
-    pace: 0.75        # 72 jobs
+    pace: 0.80        # 72 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -125,7 +125,7 @@ technicians:
     brands: {DeLonghi: 3}
     daily_capacity: 4
     bench_share: 0.6  # DRAFT from data: 41% of his bench time is stock jobs that do not come through Queue
-    pace: 1.35        # 49 jobs
+    pace: 1.40        # 49 jobs
     works: [mon, tue, wed, thu]   # DRAFT from data: no activity on any Friday, 02/11 to 04/12/2026. Confirm
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -165,7 +165,7 @@ technicians:
     brands: {Breville: 3, DeLonghi: 2, Saeco: 1}
     daily_capacity: 3
     bench_share: 0.6  # DRAFT from data: 42% of his bench time is stock jobs that do not come through Queue
-    pace: 1.05        # 44 jobs
+    pace: 1.15        # 44 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}

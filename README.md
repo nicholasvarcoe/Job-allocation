@@ -124,7 +124,8 @@ Queue statuses, account labels, brand aliases, capacity unit, email settings, pr
 | Key | Meaning |
 |---|---|
 | `queue.statuses` | Business Manager status numbers that count as Queue, each with a `stream` (`main` or `nespresso`) |
-| `accounts` | Charge-to account numbers and the label to show (De'Longhi 11451, Breville 21827, Nespresso 3075) |
+| `accounts` | Manufacturer charge-to account numbers and the label to show (De'Longhi 11451, Breville 21827, Nespresso 3075). A job on one of these is a warranty job |
+| `extended_warranty` | Extended warranty account numbers and labels (Square Trade 218157, account 10241, Harvey Norman 8851): third-party work at a fixed price per job. These jobs get the tag `extended_warranty`, their own bench-hour estimates and their own line in the email. Queue order and who gets the job do not change |
 | `brand_aliases` | Misspelt manufacturer names and the name to use instead |
 | `business.public_holidays` | Dates left out of business-day counts and the attendance check |
 | `capacity.unit` | `bench_hours` (current) loads each technician by bench hours. `jobs` loads by `daily_capacity`, one unit a job |
@@ -185,7 +186,7 @@ With `capacity.unit: bench_hours` the allocator fills each technician's bench ho
 | Item | How it is set |
 |---|---|
 | Technician's bench hours | `paid_hours` x `target_share` x `bench_share`, or `bench_hours` when given |
-| Job's bench hours | Looked up in `config/fix_times.yaml`: model, then brand, then the class average. Class is warranty or other |
+| Job's bench hours | Looked up in `config/fix_times.yaml`: model, then brand, then the class average. Class is warranty (manufacturer account), extended (extended warranty account) or other |
 | Hours charged to the technician | Job's bench hours x the technician's `pace` |
 | Email | Shows bench hours the Queue needs against bench hours rostered, and hours planned per technician |
 

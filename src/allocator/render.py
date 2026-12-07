@@ -84,6 +84,15 @@ def site_name(site: str | None) -> str:
     return SITES.get(site or "main", str(site).capitalize())
 
 
+JOB_KINDS = (("warranty", "Manufacturer warranty"), ("extended_warranty", "Extended warranty (fixed price)"),
+             ("other", "Customer-paid and other"))
+
+
+def _job_kind(job: dict) -> str:
+    tags = job.get("tags") or []
+    return next((tag for tag, _ in JOB_KINDS if tag in tags), "other")
+
+
 def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
     """Bench hours the Queue needs against bench hours rostered. Only when capacity is counted in bench hours."""
     if result.get("unit") != "bench_hours":
@@ -106,8 +115,16 @@ def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
                       "planned": f"{sum(t['carry_over'] + t['assigned_units'] + t.get('queue_units', 0) for t in staff):.1f}",
                       "short": need > have, "gap": f"{abs(need - have):.1f}",
                       "equivalent": f"{need / day:.1f}" if day else ""})
+    kinds = []
+    for tag, label in JOB_KINDS:
+        of_kind = lambda e: _job_kind(e["job"]) == tag  # noqa: E731
+        pool = [e for e in result["assignments"] + result["unallocated"] if of_kind(e)]
+        if pool:
+            kinds.append({"name": label, "jobs": len(pool),
+                          "needed": f"{sum(float(e['job'].get('effort') or 0) for e in pool):.1f}",
+                          "allocated": sum(1 for e in result["assignments"] if of_kind(e))})
     return {
-        "sites": sites,
+        "sites": sites, "kinds": kinds,
         "needed": f"{needed:.1f}", "rostered": f"{rostered:.1f}", "planned": f"{planned:.1f}",
         "technicians": len(here), "full_time_equivalent": f"{needed / day:.1f}" if day else "",
         "rostered_equivalent": f"{rostered / day:.1f}" if day else "",

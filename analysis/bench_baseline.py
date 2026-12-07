@@ -248,6 +248,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
           sites: dict[str, str] | None = None):
     unreliable, notes, paid, sites = unreliable or set(), notes or {}, paid or {}, sites or {}
     site_names = ["Main workshop", "Nespresso factory"]
+    ext = list(a.get("extended") or [])
     wb = Workbook()
     period = f"{a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}"
     n_days = len(a["workdays"])
@@ -511,6 +512,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     c3.set_categories(Reference(fx, min_col=1, min_row=m0, max_row=m1))
     style_chart(c3, "Median repair minutes by technician and brand", "", "Minutes", 16, 13)
     c3.gapWidth = 60
+    c3.x_axis.title = None
     c3.x_axis.scaling.orientation = "maxMin"
     c3.x_axis.tickLblSkip = 1
     colour(c3)
@@ -534,10 +536,12 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     groups = [("All machines", lambda f: True),
               ("Main queue", lambda f: f["queue"] == "Main queue"),
               ("Nespresso queue", lambda f: f["queue"] == "Nespresso queue"),
-              ("Warranty (De'Longhi, Breville, Nespresso accounts)", lambda f: f["account"] != "Other"),
+              ("Warranty (De'Longhi, Breville, Nespresso accounts)", lambda f: f["account"] != "Other" and f["account"] not in ext),
               ("  De'Longhi account", lambda f: f["account"] == "De'Longhi"),
               ("  Breville account", lambda f: f["account"] == "Breville"),
               ("  Nespresso account", lambda f: f["account"] == "Nespresso"),
+              *([("Extended warranty, fixed price", lambda f: f["account"] in ext)] if ext else []),
+              *[(f"  {name}", lambda f, name=name: f["account"] == name) for name in ext],
               ("Other customers, quote needed", lambda f: f["account"] == "Other" and f["quoted"]),
               ("Other customers, no quote", lambda f: f["account"] == "Other" and not f["quoted"])]
     tat_rows = {}
@@ -570,6 +574,69 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         nr += 1
     ta.freeze_panes = "B5"
 
+    # ---------------- Extended warranty (fixed price per job)
+    ext_rows = None
+    ev = [x for x in a["visits"] if x["account"] in ext]
+    if ev:
+        xw = wb.create_sheet("ExtendedWarranty")
+        xw["A1"] = "Extended warranty jobs: bench hours per job"
+        xw["A1"].font = F_TITLE
+        note(xw, 2, f"{period}. Third-party work paid at a fixed price per job, with no quote step (Nick, 07/12/2026): the fee is the "
+                    "same however long the job takes, so bench hours per job set the return on each one. Bench hours are formulas over "
+                    "the BenchVisits sheet. Job counts are distinct jobs with a bench visit in the period and are not formulas.", span=8)
+        header(xw, 4, ["Account", "Jobs on a bench", "Bench hours", "Bench hours per job"], [34, 16, 14, 14, 16, 18])
+        a0 = 5
+        for i, name in enumerate(ext, a0):
+            put(xw, i, 1, name)
+            put(xw, i, 2, len({x["card"] for x in ev if x["account"] == name}), "0")
+            put(xw, i, 3, f"=SUMIFS(BenchVisits!$F:$F,BenchVisits!$L:$L,$A{i})/60", "0.0")
+            put(xw, i, 4, f"=IF(B{i}=0,0,C{i}/B{i})", "0.00")
+        a1 = a0 + len(ext) - 1
+        put(xw, a1 + 1, 1, "All extended warranty", font=F_BOLD)
+        put(xw, a1 + 1, 2, len({x["card"] for x in ev}), "0", F_BOLD)
+        put(xw, a1 + 1, 3, f"=SUM(C{a0}:C{a1})", "0.0", F_BOLD)
+        put(xw, a1 + 1, 4, f"=IF(B{a1 + 1}=0,0,C{a1 + 1}/B{a1 + 1})", "0.00", F_BOLD)
+        ext_rows = a1 + 1
+        h0 = a1 + 4
+        xw.cell(row=h0 - 1, column=1, value="By technician (work credited to the technician assigned to the job)").font = F_BOLD
+        header(xw, h0, ["Technician", "Site", "Jobs on a bench", "Bench hours", "Bench hours per job", "Share of these jobs"])
+        per = defaultdict(set)
+        for x in ev:
+            per[x["tech"]].add(x["card"])
+        order = sorted(per, key=lambda k: -len(per[k]))
+        charted = sum(1 for k in order if len(per[k]) >= 5)
+        t0 = h0 + 1
+        t1 = t0 + len(order) - 1
+        for i, name in enumerate(order, t0):
+            put(xw, i, 1, name)
+            put(xw, i, 2, sites.get(name, "Main workshop"))
+            put(xw, i, 3, len(per[name]), "0")
+            put(xw, i, 4, f"=SUMPRODUCT(SUMIFS(BenchVisits!$F:$F,BenchVisits!$B:$B,$A{i},BenchVisits!$L:$L,$A${a0}:$A${a1}))/60", "0.0")
+            put(xw, i, 5, f"=IF(C{i}=0,0,D{i}/C{i})", "0.00")
+            put(xw, i, 6, f"=IF(SUM(C${t0}:C${t1})=0,0,C{i}/SUM(C${t0}:C${t1}))", "0%")
+        nr2 = t1 + 2
+        for text in [
+            "A job two technicians worked on counts once for each, so the technician rows can add to more than the account total.",
+            "Rows with fewer than 5 jobs are too few to judge and are left off the chart. David L and Bailey F do not log real bench "
+            "time (Technicians column S), so their hours per job are understated.",
+            "Bench hours are those logged in the period only. A job that went on the bench again after the period is understated."]:
+            note(xw, nr2, text, span=8)
+            nr2 += 1
+        if charted:
+            cx = BarChart()
+            cx.type = "bar"
+            cx.add_data(Reference(xw, min_col=5, min_row=h0, max_row=t0 + charted - 1), titles_from_data=True)
+            cx.set_categories(Reference(xw, min_col=1, min_row=t0, max_row=t0 + charted - 1))
+            style_chart(cx, "Extended warranty: bench hours per job, by technician (5 or more jobs)", "", "Bench hours per job", 18, 10)
+            cx.legend = None
+            cx.x_axis.title = None
+            cx.gapWidth = 60
+            cx.x_axis.scaling.orientation = "maxMin"
+            cx.x_axis.tickLblSkip = 1
+            colour(cx)
+            xw.add_chart(cx, "H4")
+        xw.freeze_panes = "B5"
+
     # ---------------- BenchVisits (data)
     bv = wb.create_sheet("BenchVisits")
     header(bv, 1, ["Job number", "Technician", "Date", "On bench", "Off bench", "Minutes", "Job type", "Left bench finished",
@@ -601,10 +668,10 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     header(sm, 5, ["Input", "Value", "Comment"], [46, 14, 100])
     put(sm, 6, 1, "Paid bench hours per technician per day")
     put(sm, 6, 2, paid_hours, "0.0", F_INPUT, FILL_INPUT, "center")
-    put(sm, 6, 3, "ASSUMPTION, not confirmed: a 38-hour week (7.6 hours a day), net of the lunch break. Nick to confirm.")
+    put(sm, 6, 3, "Confirmed by Nick, 07/12/2026: a 38-hour week (7.6 hours a day). A longer day for one person (Patrick H) is set in the roster and flows into Technicians column O.")
     put(sm, 7, 1, "Target share of paid hours on a bench")
     put(sm, 7, 2, target_share, "0%", F_INPUT, FILL_INPUT, "center")
-    put(sm, 7, 3, "ASSUMPTION: allows for breaks, parts, testing, cleaning and admin. Nick and Adam to set.")
+    put(sm, 7, 3, "Confirmed by Nick, 07/12/2026. Allows for breaks, parts, testing, cleaning and admin.")
     sm["A9"] = "Key figures"
     sm["A9"].font = F_BOLD
     header(sm, 10, ["Measure", "Value", "How it is worked out"])
@@ -635,6 +702,13 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
             (f"{name}: bench hours logged per day", f"=Technicians!G{row}", "0.0", "Technicians column G, this site."),
             (f"{name}: logged bench time as a share of paid hours", f"=Technicians!P{row}", "0%", "Logged bench hours divided by paid hours, this site."),
         ]
+    if ext_rows:
+        rows += [
+            ("Extended warranty (fixed price): jobs on a bench in the period", f"=ExtendedWarranty!B{ext_rows}", "0",
+             f"Jobs charged to {', '.join(ext)} with a bench visit in the period. See the ExtendedWarranty sheet."),
+            ("Extended warranty (fixed price): bench hours per job", f"=ExtendedWarranty!D{ext_rows}", "0.00",
+             "Bench hours logged on those jobs divided by the jobs. The fee per job is fixed, so fewer hours means a higher return per bench hour."),
+        ]
     for i, (label, formula, fmt, how) in enumerate(rows, 11):
         put(sm, i, 1, label)
         put(sm, i, 2, formula, fmt, F_BOLD, None, "center")
@@ -660,8 +734,11 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         "Stock preparation counts as output (Nick, 07/12/2026): a machine moved to 'BRC Stock Ready For Sale' by a rostered technician. "
         f"Moves by people not on the roster ({a['stock_other_users']} in the period) are left out. Kyle B is new and still learning, "
         "so a slower pace is expected on that row.",
+        "Extended warranty is third-party work at a fixed price per job with no quote step (Nick, 07/12/2026): Square Trade, "
+        "account 10241 and Harvey Norman store claims. It is not manufacturer warranty and not customer-quoted work, so it has its "
+        "own sheet and its own rows on the Turnaround sheet.",
         "Sheets: Daily (flow per day), Technicians (per person, with inputs), FixTimes (minutes by brand and model), "
-        "Turnaround (arrival to repair), TechDays and BenchVisits (the underlying data)."]:
+        "Turnaround (arrival to repair), ExtendedWarranty (fixed-price jobs), TechDays and BenchVisits (the underlying data)."]:
         r += 1
         c = sm.cell(row=r, column=1, value=text)
         c.font = F_BASE
@@ -672,7 +749,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         sm.cell(row=i, column=3).alignment = Alignment(wrap_text=True, vertical="top")
     sm.sheet_view.showGridLines = False
 
-    wb.move_sheet("TechDays", offset=4)
+    wb.move_sheet("TechDays", offset=5 if ext_rows else 4)
     for ws in wb.worksheets:
         ws.sheet_properties.tabColor = "0B5C7A" if ws.title not in ("TechDays", "BenchVisits") else "D9DEE3"
         if ws.title != "Summary":
@@ -701,11 +778,14 @@ def main():
     roster = yaml.safe_load((args.config / "technicians.yaml").read_text(encoding="utf-8"))
     names = {int(t["id"]): t["name"] for t in roster["technicians"]}
     accounts = {str(k): v for k, v in (settings.get("accounts") or {}).items()}
+    extended = {str(k): v for k, v in (settings.get("extended_warranty") or {}).items()}
     with (args.config / "reference" / "statuses.csv").open(encoding="utf-8") as fh:
         statuses = {int(r["StatusCNTR"]): r["StatusName"] for r in csv.DictReader(fh)}
     jobs, seq = load(args.jobs, args.status)
     to_date = lambda s: datetime.strptime(s, "%Y-%m-%d").date() if s else None  # noqa: E731
-    a = analyse(jobs, seq, names, settings.get("brand_aliases") or {}, accounts, statuses, to_date(args.start), to_date(args.end))
+    a = analyse(jobs, seq, names, settings.get("brand_aliases") or {}, {**accounts, **extended}, statuses,
+                to_date(args.start), to_date(args.end))
+    a["extended"] = list(extended.values())      # extended warranty accounts: third-party work at a fixed price per job
     unreliable = {t["name"] for t in roster["technicians"] if t.get("bench_log_reliable") is False}
     notes = {t["name"]: str(t["bench_note"]) for t in roster["technicians"] if t.get("bench_note")}
     paid = {t["name"]: float(t["paid_hours"]) for t in roster["technicians"] if t.get("paid_hours")}

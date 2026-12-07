@@ -7,13 +7,14 @@ Phase 1, as at 07/12/2026. Dry run: `samples/proposal_2026-12-07.html`.
 | Measure | Result |
 |---|---|
 | Jobs in Queue and Nes-Queue | 133 |
-| Allocated | 64, to 14 technicians |
-| Over capacity, stay in Queue | 42 (5 main workshop, 37 Nespresso factory) |
+| Allocated | 67, to 14 technicians |
+| Over capacity, stay in Queue | 39 (3 main workshop, 36 Nespresso factory) |
 | Flagged for review | 27 (26 stale, 1 handling instruction) |
 | Sent back to a previous technician | 11 (7 rework, 4 already allocated in Business Manager) |
 | Warranty jobs to allocate | 61. None overdue, 3 due today, 1 with one day left. All 4 allocated |
-| By site | Main workshop: 31 of 36 jobs allocated; 52 bench hours needed, 43 rostered. Nespresso factory: 33 of 70; 64 needed, 28 rostered |
-| Bench hours | The 106 allocatable jobs need 116 bench hours. 14 technicians are rostered with 71. The proposal plans 69 |
+| By site | Main workshop: 33 of 36 jobs allocated; 48 bench hours needed, 43 rostered. Nespresso factory: 34 of 70; 65 needed, 28 rostered |
+| By job type | Manufacturer warranty 29 of 61 allocated; extended warranty 13 of 14; customer-paid and other 25 of 31 |
+| Bench hours | The 106 allocatable jobs need 112 bench hours. 14 technicians are rostered with 71. The proposal plans 68 |
 | Database writes | 0 |
 
 Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6.5 hours: 85% of 7.6 paid hours. The roster assumes all 17 enabled technicians are in. Over 02/11 to 04/12/2026 an average of 10.9 logged work on a given day, so leave must be entered in `technicians.yaml` or the proposal will load people who are away.
@@ -46,7 +47,7 @@ Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6
 | 9 | Priority points: urgent 50, repeat repair 30, warranty turnaround 10 rising to 45 at the target, other jobs 3 a day in Queue up to 30 | Placeholders for Adam |
 | 9a | A warranty job is any job charged to De'Longhi, Breville or Nespresso (confirmed by Nick). Target is 5 business days, arrival to repair completed (confirmed by Nick) | An in-warranty job booked under a private customer is not treated as warranty |
 | 9b | The turnaround clock starts the day the job entered Queue | Right for 104 of 107 live jobs. A job that sat in another status after arriving shows fewer days than it has really had |
-| 10 | A job uses the bench hours measured for its model and class (warranty or other), 02/11 to 04/12/2026. Model when 15 or more jobs, else brand, else the class average (0.89 hours warranty, 1.28 other) | 34 of 133 jobs today matched a model, 85 a brand, 14 the average. A brand average hides big differences: a BES980 takes 3.1 hours, a BES870 0.5 to 0.75 |
+| 10 | A job uses the bench hours measured for its model and class (warranty, extended warranty or other), 02/11 to 04/12/2026. Model when 15 or more jobs, else brand, else the class average (0.89 hours warranty, 0.97 extended warranty, 1.39 other) | 34 of 133 jobs today matched a model, 85 a brand, 14 the average. A brand average hides big differences: a BES980 takes 3.1 hours, a BES870 0.5 to 0.75 |
 | 10a | A job's hours cover its whole life (first bench day plus later visits) and are charged on the day it is allocated | Right over a run of days. On one day it overstates quote jobs just allocated and ignores accepted quotes waiting. A carry-over query would fix this |
 | 10b | `pace` = bench hours a technician logged on their Queue jobs, against the table's hours for the jobs they started. It is set so the plan, at the hours they log now, gives the jobs they start now. David L and Bailey F are set to 1.00 because their bench logs are not reliable | A slow pace can be job mix the model lookup does not catch. Hong D is 1.75 |
 | 10c | `bench_share`: 0.5 for David L and Bailey F (Nick). DRAFTS from data: Brian Z 0.4, Khan Q and Saud A 0.6 (stock jobs), Jesse J 0.35 (bench hours on his own jobs). Scott P is 0.7, confirmed by Nick: he also hands out jobs to Kyle B, Jesse J and JP R. Kyle B is full-time bench. Glenn L is full-time bench (Nick); his pace comes from the David K login, which recorded his bench work until 18/11/2026. Jasper N, Anita S and David K have left and are switched off (Nick, 07/12/2026) | Each draft changes how many jobs that person gets. Nick or Adam to confirm |
@@ -67,7 +68,7 @@ Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6
 | 4 | **Adam's review of the roster draft** | Skills, brands, capacities and who is in scope are all inferred | Walk him through `config/technicians.yaml` with the sample email beside it |
 | 5 | **The 26 stale jobs** | They sit in Queue and will be flagged every morning until closed | Review once and move them to their true status in Business Manager |
 | 6 | **Pre-allocated jobs.** Should a technician already set on a queued job always be honoured? | Four Fellow jobs were pre-set to Brian Z and took all his capacity, which left an urgent Meraki job (790304) unallocated | Keep honouring them, and let Adam decide whether they may exceed capacity |
-| 7 | **Warranty class 3.** Third-party account work, not manufacturer warranty and not customer-quoted. Account 218157 is Square Trade (job notes read "Square Trade / straight fix"; 279 of 281 marked urgent; none quoted). Account 8851 is Harvey Norman store claims. Account 10241 (135 jobs, none quoted) is extended warranty too (Nick 07/12/2026, on job 790236); provider not yet named | Nick 07/12/2026: Square Trade is fixed price per job. 78 started in the five weeks to 04/12 (3.1 a working day), 1.0 bench hour a job on average; Patrick H did 42 at 0.61. The allocator still files class 3 with "other" work and no rule uses the fixed price | Who account 10241 is and whether it is fixed price. Whether to treat extended warranty as its own job group |
+| 7 | **Extended warranty.** RESOLVED by Nick 07/12/2026: Square Trade (account 218157) and account 10241 are extended warranty, paid at a fixed price per job with no quote step. Harvey Norman store claims (account 8851) are placed with them from the job notes (DRAFT). Nearly all carry warranty class 3 | Listed under `extended_warranty` in settings. The jobs get the tag `extended_warranty`, their own class in the fix-time table and their own line in the email and workbook. Report only: no priority or eligibility rule uses the tag. In the five weeks to 04/12: 159 jobs on a bench, 0.94 bench hours a job; Patrick H did half at 0.61 | Name of the provider on account 10241. Whether Harvey Norman claims are fixed price |
 | 8 | **Mail sender for the scheduled run** | The program sends by SMTP and needs an account | A shared mailbox, not a personal one |
 | 9 | **Repository home** | Nick created `nicholasvarcoe/Job-allocation` | See the hand-over message for push status |
 | 10 | **Turnaround points.** Warranty jobs score 10 on arrival rising to 45 at 5 business days. Other jobs score 3 a day, capped at 30 | An overdue warranty job ranks under an urgent job (50) and over any non-warranty job. The target is to *complete* by day 5, so a job first allocated on day 5 will probably miss | Adam to set the points, and to say by which day a warranty job must be on a bench to finish in time |
