@@ -3,6 +3,8 @@
 # brands: level 3 = main brand, 2 = regular, 1 = occasional. Remove a brand to stop allocating it.
 # daily_capacity: jobs a day. Drafted from history; it includes work that did not come through Queue.
 # enabled: false = never allocated. Drafted false where history shows field or commercial work only.
+# Not on this roster by decision: login 72 (Vanessa O) is administration. Her status changes, including
+# "BRC Stock Ready For Sale", are not technician output (Nick, 07/12/2026).
 technicians:
   - id: 64
     name: Patrick H
