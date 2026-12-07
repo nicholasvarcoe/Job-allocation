@@ -188,7 +188,7 @@ technicians:
     # history: 182 jobs. Breville 110, DeLonghi 55, Nespresso 16, (no brand) 1. Streams: main 147, nespresso 35, field 0.
   - id: 70
     name: Jasper N
-    enabled: true
+    enabled: false       # Nick, 07/12/2026: no longer works here.
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Nespresso: 1}
     daily_capacity: 2
@@ -216,8 +216,8 @@ technicians:
     streams: [main, nespresso]
     brands: {Breville: 3}
     daily_capacity: 2
-    bench_share: 0.35 # DRAFT. No status activity logged in the period. Kept near the old capacity of 2 jobs. Confirm
-    pace: 1.00        # no data, so team pace
+    bench_share: 1.0  # Nick, 07/12/2026: works Queue jobs. Full-time bench assumed. Confirm
+    pace: 1.05        # from the David K login: 118 of 125 bench entries on Glenn's jobs were made under it. Recheck once he has two weeks under his own login (from 07/12/2026)
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -262,7 +262,7 @@ technicians:
     # history: 71 jobs. Breville 71. Streams: main 71, nespresso 0, field 0.
   - id: 83
     name: David K
-    enabled: true
+    enabled: false       # Nick, 07/12/2026: has left. Glenn L logged his bench work under this login until 18/11/2026.
     streams: [main]
     brands: {Breville: 3}
     daily_capacity: 1
@@ -321,7 +321,7 @@ technicians:
     # history: 22 jobs. SMEG 7, DeLonghi 3, Fellow 3, Gaggia 2, PHILIPS 2. Streams: main 21, nespresso 1, field 0.
   - id: 44
     name: Anita S
-    enabled: true
+    enabled: false       # Nick, 07/12/2026: no longer works here.
     streams: [main]
     brands: {Breville: 3}
     daily_capacity: 1
