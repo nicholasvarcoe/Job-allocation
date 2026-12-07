@@ -24,10 +24,10 @@ accounts:                 # ChargeToCNTR -> label shown in the email and usable 
   21827: Breville
   3075: Nespresso
 
-extended_warranty:        # ChargeToCNTR -> label. Third-party extended warranty work. Confirmed by Nick 07/12/2026.
-  218157: Square Trade    # Fixed price per job, straight fix
-  10241: Lumley           # Fixed price per job. Named by Nick 07/12/2026 from job 790463.
-  8851: Brightside        # Claims raised by Harvey Norman stores. Assessed, then approved by Brightside. Fee basis not confirmed.
+extended_warranty:        # ChargeToCNTR -> label. Third-party extended warranty work, paid at a fixed fee per job. Confirmed by Nick 07/12/2026.
+  218157: Square Trade    # Straight fix, no quote step
+  10241: Lumley           # Named by Nick 07/12/2026 from job 790463
+  8851: Brightside        # Claims raised by Harvey Norman stores. Assessed, then approved by Brightside before repair.
 
 brand_aliases:            # misspelt or duplicate manufacturer names in Business Manager -> the name to use
   DeLoghi: DeLonghi
