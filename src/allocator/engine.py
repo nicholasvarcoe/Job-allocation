@@ -47,6 +47,7 @@ class Tech:
     assigned_units: float = 0
     assigned: list[dict] = field(default_factory=list)
     queue_units: float = 0              # work left in Queue that fits this from_queue technician's day
+    later: list[dict] = field(default_factory=list)   # jobs still to be placed that this technician could take today
     queue_jobs: int = 0
 
     @property
@@ -338,7 +339,23 @@ def _score_family_match(rule, job, tech, techs):
     return float(rule.get("weight", 1)) if family and family in tech.families else 0.0
 
 
-SCORE_TYPES = {"brand_level": _score_brand_level, "load_balance": _score_load_balance,
+def _score_hold_for_family(rule, job, tech, techs):
+    """Points lost when this job would use up a technician who is needed for machines still waiting.
+
+    A technician is held while a job further down the order is one of their machine families (and carries the
+    rule's tag, when one is set) and fits their day. The job in hand is exempt when it is such a machine itself."""
+    tag = rule.get("tag")
+
+    def theirs(j):
+        return str(j.get("family") or "").upper() in tech.families and (not tag or tag in (j.get("tags") or []))
+
+    if theirs(job) or not any(theirs(j) for j in tech.later):
+        return 0.0
+    return -float(rule.get("weight", 1))
+
+
+SCORE_TYPES = {"hold_for_family": _score_hold_for_family,
+               "brand_level": _score_brand_level, "load_balance": _score_load_balance,
                "spread_tag": _score_spread_tag, "prefer_specialist": _score_prefer_specialist,
                "family_match": _score_family_match}
 
@@ -462,7 +479,7 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             pending.append((job, applied, eligible, rejected, pin_notes))
 
     # Pass 2: everything else, highest priority first, chosen by score.
-    for job, applied, eligible, rejected, pin_notes in pending:
+    for at, (job, applied, eligible, rejected, pin_notes) in enumerate(pending):
         missed = (pin_notes[0]["note"] + ". ") if pin_notes else ""
         if not eligible:
             top = max(rejected.values(), key=lambda x: len(x["techs"])) if rejected else None
@@ -487,6 +504,9 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             })
             continue
         candidates_log = []
+        for t in with_room:          # jobs further down the order that this technician could still take today
+            t.later = [j for j, _, could, _, _ in pending[at + 1:]
+                       if t in could and t.remaining + overrun + EPS >= t.effort_for(j)]
         for t in with_room:
             parts = {r["id"]: round(SCORE_TYPES[r["type"]](r, job, t, available), 4) for r in scores}
             candidates_log.append({"tech_id": t.id, "tech": t.name, "score": round(sum(parts.values()), 4),

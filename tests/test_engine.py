@@ -421,3 +421,20 @@ def test_family_experience_is_a_preference_not_a_restriction():
     got = by_job(allocate(jobs, [knows, other], rules, RUN))
     assert got[1]["tech_id"] == 1          # the technician who repairs the family gets it first, despite the lower brand level
     assert got[2]["tech_id"] == 2          # once that technician is full, the job still goes to someone qualified
+
+
+def test_technician_is_held_for_their_machines_while_one_waits():
+    rules = dict(RULES)
+    rules["score"] = [{"id": "hold", "area": "skills_brand", "type": "hold_for_family", "tag": "oracle", "weight": 25}] + RULES["score"]
+    scott = Tech(id=1, name="Scott", streams=["main"], brands={"Breville": 3, "Sunbeam": 3}, daily_capacity=1, families=["BES980"])
+    pat = Tech(id=2, name="Pat", streams=["main"], brands={"Sunbeam": 1}, daily_capacity=1)
+    jobs = [job(1, brand="Sunbeam", model="EM8000", family="EM8000", is_urgent=True),     # placed first
+            job(2, model="BES980BSS", family="BES980", tags=["oracle"])]
+    got = by_job(allocate(jobs, [scott, pat], rules, RUN))
+    assert got[1]["tech_id"] == 2 and got[2]["tech_id"] == 1     # Scott is kept for the Oracle
+    # With nobody else able to take the first job, Scott still gets it: the hold is a preference.
+    got = by_job(allocate([job(1, brand="Sunbeam", model="EM8000", family="EM8000", is_urgent=True),
+                           job(2, model="BES980BSS", family="BES980", tags=["oracle"])], [
+        Tech(id=1, name="Scott", streams=["main"], brands={"Breville": 3, "Sunbeam": 3}, daily_capacity=1, families=["BES980"])],
+        rules, RUN))
+    assert got[1]["tech_id"] == 1

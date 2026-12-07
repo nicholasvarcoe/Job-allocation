@@ -242,6 +242,18 @@ score:
     weight: 15                  # points when the family is in the technician's "families" list in technicians.yaml
     note: Repairs this machine family
 
+  # Nick 07/12/2026: Scott P should get Oracles. A technician who repairs Oracle or Dual Boiler machines is kept for
+  # them while one is still waiting further down the order and fits their day. Other jobs go to someone else first.
+  # If nobody else can take the other job, the held technician still does: this lowers a score, it bars nothing.
+  # Remove "tag" to hold every technician for all of their machine families.
+  - id: skills.hold_for_oracle
+    area: skills_brand
+    enabled: true
+    type: hold_for_family
+    tag: oracle_dual_boiler
+    weight: 25                  # points lost; above family experience (15), so the hold decides first
+    note: Kept free for Oracle and Dual Boiler machines
+
   - id: skills.brand_strength
     area: skills_brand
     enabled: true
