@@ -73,6 +73,10 @@ technicians:
   - id: 17
     name: David L
     enabled: true
+    # Nick, 07/12/2026: works a later day, sets the on-bench status differently, and spends much of his time
+    # preparing stock for sale. His logged bench hours understate his work; the bench baseline leaves him out of team rates.
+    bench_log_reliable: false
+    bench_log_note: "Later day, logs bench status differently, prepares stock for sale (Nick, 07/12/2026). Bench time under-recorded."
     streams: [main]
     brands: {DeLonghi: 3}
     daily_capacity: 4
@@ -95,6 +99,9 @@ technicians:
   - id: 26
     name: Bailey F
     enabled: true
+    # Analysis, 07/12/2026: a third of bench visits are under two minutes, so logged bench time is not a measure of work. To confirm.
+    bench_log_reliable: false
+    bench_log_note: "A third of bench visits are under two minutes. Bench time not a reliable measure. To confirm with Adam."
     streams: [main]
     brands: {Breville: 3}
     daily_capacity: 3

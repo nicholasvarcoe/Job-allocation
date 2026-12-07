@@ -215,7 +215,8 @@ def colour(chart, line=False):
             s.graphicalProperties.line.solidFill = SERIES[i]
 
 
-def build(a: dict, out: Path, paid_hours: float, target_share: float):
+def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable: dict[str, str] | None = None):
+    unreliable = unreliable or {}
     wb = Workbook()
     period = f"{a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}"
     n_days = len(a["workdays"])
@@ -297,8 +298,8 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
              "Quote assessments per day", "Bench hours logged per day", "Typical first bench start", "Typical last bench finish",
              "Hours first to last", "Gaps over 30 min per day", "Bench minutes per job", "Pace index (1.00 = team median)",
              "Share of day meant for bench work", "Paid bench hours per day", "Logged as share of paid",
-             "Jobs per day at target", "Change against now", "Check"]
-    header(tc, 4, heads, [16, 9, 11, 9, 11, 11, 10, 10, 9, 9, 10, 11, 12, 10, 10, 10, 10, 44])
+             "Jobs per day at target", "Change against now", "Bench log reliable", "Check"]
+    header(tc, 4, heads, [16, 9, 11, 9, 11, 11, 10, 10, 9, 9, 10, 11, 12, 10, 10, 10, 10, 10, 70])
     by_tech = defaultdict(list)
     for r in a["tech_days"]:
         by_tech[r["tech"]].append(r)
@@ -331,7 +332,9 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
         put(tc, i, 15, f"=IF(N{i}=0,0,F{i}/N{i})", "0%")
         put(tc, i, 16, f"=IF(K{i}=0,0,N{i}*{TARGET}*60/K{i})", "0.0")
         put(tc, i, 17, f"=IF(C{i}=0,0,P{i}/C{i}-1)", "0%")
-        put(tc, i, 18, f'=IF(AND(M{i}=1,F{i}<3),"Logs under 3 bench hours a day. Other duties? Set column M.","")', font=F_NOTE)
+        put(tc, i, 18, "No" if t in unreliable else "Yes", None, F_INPUT, FILL_INPUT, "center")
+        put(tc, i, 19, unreliable.get(t) or f'=IF(AND(M{i}=1,F{i}<3),"Logs under 3 bench hours a day. Other duties? Set column M.","")',
+            font=F_NOTE)
     t1 = t0 + len(techs) - 1
     tot = t1 + 1
     put(tc, tot, 1, "Team, per working day", font=F_BOLD, fill=FILL_TOTAL)
@@ -345,6 +348,20 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
     put(tc, tot, 15, f"=IF(N{tot}=0,0,F{tot}/N{tot})", "0%", F_BOLD, FILL_TOTAL)
     put(tc, tot, 16, f"=SUMPRODUCT($B{t0}:$B{t1},P{t0}:P{t1})/{n_days}", "0.0", F_BOLD, FILL_TOTAL)
     put(tc, tot, 17, f"=IF(C{tot}=0,0,P{tot}/C{tot}-1)", "0%", F_BOLD, FILL_TOTAL)
+    rel = tot + 1
+    ok = f'--($R${t0}:$R${t1}="Yes")'
+    put(tc, rel, 1, "Team, reliable bench logs only", font=F_BOLD, fill=FILL_TOTAL)
+    put(tc, rel, 2, f"=SUMPRODUCT($B{t0}:$B{t1},{ok})/{n_days}", "0.0", F_BOLD, FILL_TOTAL)
+    for c, src in ((3, "C"), (4, "D"), (5, "E"), (6, "F"), (14, "N"), (16, "P")):
+        put(tc, rel, c, f"=SUMPRODUCT($B{t0}:$B{t1},{src}{t0}:{src}{t1},{ok})/{n_days}", "0.0", F_BOLD, FILL_TOTAL)
+    for c in (7, 8, 9, 10, 12, 13):
+        put(tc, rel, c, None, fill=FILL_TOTAL)
+    put(tc, rel, 11, f"=IF(C{rel}=0,0,F{rel}*60/C{rel})", "0", F_BOLD, FILL_TOTAL)
+    put(tc, rel, 15, f"=IF(N{rel}=0,0,F{rel}/N{rel})", "0%", F_BOLD, FILL_TOTAL)
+    put(tc, rel, 17, f"=IF(C{rel}=0,0,P{rel}/C{rel}-1)", "0%", F_BOLD, FILL_TOTAL)
+    tc.cell(row=4, column=18).comment = Comment(
+        "INPUT. 'No' where the on-bench status does not record the person's real bench time (for example they set it late, "
+        "or do work that is not logged against a job). 'No' rows are left out of the second team row.", "Analysis")
     tc.cell(row=4, column=2).comment = Comment("Days in the period on which the person logged at least one bench visit.", "Analysis")
     tc.cell(row=4, column=6).comment = Comment("Time with a job in 'On bench repair' or 'On bench quote'. Overlaps counted once.", "Analysis")
     tc.cell(row=4, column=12).comment = Comment(
@@ -356,7 +373,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
     tc.cell(row=4, column=16).comment = Comment(
         "Paid bench hours x target share of paid hours on a bench (Summary B7) x 60 / the person's own minutes per job. "
         "Same pace as now, with more of the paid day on the bench.", "Analysis")
-    nr = tot + 2
+    nr = rel + 2
     for text in [
         "Team row: columns B to F and N to P are totals per working day (people x days worked), not averages of the rows above.",
         "Typical first start and last finish are medians of each person's days. Job mix differs between people, so compare "
@@ -560,6 +577,8 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
         ("Bench minutes per job", "=IF(B13=0,0,B17*60/B13)", "0", "Team bench hours x 60 divided by bench jobs finished."),
         ("Technicians needed for the same work at target", "=IF(B6*B7=0,0,B17/(B6*B7))", "0.0", "Bench hours logged per day divided by (paid hours x target share). Compare with technicians per day above."),
         ("Bench jobs per technician per day at target", "=IF(B22=0,0,B13/B22)", "0.0", "The same daily work spread over the technicians needed at target."),
+        ("Logged share of paid hours, reliable bench logs only", f"=Technicians!O{rel}", "0%", "As the row above it, leaving out people marked 'No' in Technicians column R. The better guide to spare capacity."),
+        ("Bench jobs per technician per day, reliable bench logs only", f"=IF(Technicians!B{rel}=0,0,Technicians!C{rel}/Technicians!B{rel})", "0.0", "Bench jobs finished divided by technician-days, for the same people."),
     ]
     for i, (label, formula, fmt, how) in enumerate(rows, 11):
         put(sm, i, 1, label)
@@ -574,8 +593,9 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float):
         "field jobs and anything not logged against a job. The gap to paid hours is the upper limit on spare capacity, not a measure of it.",
         "Only jobs created in the 60 days before the export are included, so bench work on older jobs is missing. Output and bench hours "
         "are slightly understated.",
-        "Bailey F logs many visits under two minutes, so that row is not reliable. People who appear on few days or for short spans "
-        "probably have other duties: set their bench share on the Technicians sheet.",
+"Two rows do not record real bench time and are marked 'No' in Technicians column R. David L works a later day, sets the bench "
+        "status differently and spends much of his time preparing stock for sale (confirmed by Nick, 07/12/2026). Bailey F logs many "
+        "visits under two minutes. Team hours and 'technicians needed' still include their logged time, so both are understated.",
         "Sheets: Daily (flow per day), Technicians (per person, with inputs), FixTimes (minutes by brand and model), "
         "Turnaround (arrival to repair), TechDays and BenchVisits (the underlying data)."]:
         r += 1
@@ -622,7 +642,9 @@ def main():
     jobs, seq = load(args.jobs, args.status)
     to_date = lambda s: datetime.strptime(s, "%Y-%m-%d").date() if s else None  # noqa: E731
     a = analyse(jobs, seq, names, settings.get("brand_aliases") or {}, accounts, statuses, to_date(args.start), to_date(args.end))
-    build(a, args.out, args.paid_hours, args.target_share)
+    unreliable = {t["name"]: str(t.get("bench_log_note") or "Bench time is not fully recorded.")
+                  for t in roster["technicians"] if t.get("bench_log_reliable") is False}
+    build(a, args.out, args.paid_hours, args.target_share, unreliable)
     print(f"{args.out}: {a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}, {len(a['workdays'])} working days, "
           f"{len(a['tech_days'])} technician-days, {len(a['visits'])} bench visits")
 
