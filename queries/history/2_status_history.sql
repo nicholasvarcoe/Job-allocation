@@ -5,7 +5,9 @@
 -- waits for parts or quotes, and completion.
 -- Expect a large result: roughly 30,000 to 45,000 rows for about 4,000 jobs.
 SELECT
-  sd.JobCNTR, sd.DateCreate AS StatusDate, sd.RealCNTR AS StatusCNTR, sd.UserCNTR
+  sd.JobCNTR,
+  DATE_FORMAT(sd.DateCreate, '%Y-%m-%d %H:%i:%s') AS StatusDate,   -- text, so the export keeps the time of day
+  sd.RealCNTR AS StatusCNTR, sd.UserCNTR
 FROM statusdates sd
 JOIN sales s ON s.CNTR = sd.JobCNTR
 WHERE s.DateCreate >= DATE_SUB(CURDATE(), INTERVAL 60 DAY)

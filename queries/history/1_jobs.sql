@@ -5,7 +5,11 @@
 -- Account name shows for manufacturer/agent accounts only.
 SELECT
   s.CNTR AS JobCNTR, s.CardNumber, s.CardType, s.StatusCNTR AS CurrentStatusCNTR,
-  s.DateCreate, s.DateIn, s.DateCompleted, s.DateCompletedEstimate, s.DatePartsAvailable,
+  DATE_FORMAT(s.DateCreate, '%Y-%m-%d %H:%i:%s') AS DateCreate,       -- dates as text, so the export keeps the time
+  DATE_FORMAT(s.DateIn, '%Y-%m-%d %H:%i:%s') AS DateIn,
+  DATE_FORMAT(s.DateCompleted, '%Y-%m-%d %H:%i:%s') AS DateCompleted,
+  DATE_FORMAT(s.DateCompletedEstimate, '%Y-%m-%d') AS DateCompletedEstimate,
+  DATE_FORMAT(s.DatePartsAvailable, '%Y-%m-%d') AS DatePartsAvailable,
   s.ChargeToCNTR,
   CASE WHEN c.IsManufacturerOrServiceAgent = 1 THEN c.TradingName END AS ChargeToAccount,
   s.ManufacturerCNTR, mf.Description AS Manufacturer,
