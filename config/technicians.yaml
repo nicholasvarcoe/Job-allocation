@@ -86,7 +86,7 @@ technicians:
     streams: [main]
     brands: {Breville: 3, Sunbeam: 1}
     daily_capacity: 4
-    bench_share: 0.7  # DRAFT from data: his own jobs take 4.5 bench hours a day. His login also starts jobs for Kyle B, Jesse J and JP R. Confirm
+    bench_share: 0.7  # Nick, 07/12/2026: 70% confirmed. He also hands out jobs to Kyle B, Jesse J and JP R, and that is to continue
     pace: 0.75        # 72 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
