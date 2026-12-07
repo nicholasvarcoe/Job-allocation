@@ -244,8 +244,10 @@ def colour(chart, line=False):
 
 
 def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable: set[str] | None = None,
-          notes: dict[str, str] | None = None, paid: dict[str, float] | None = None):
-    unreliable, notes, paid = unreliable or set(), notes or {}, paid or {}
+          notes: dict[str, str] | None = None, paid: dict[str, float] | None = None,
+          sites: dict[str, str] | None = None):
+    unreliable, notes, paid, sites = unreliable or set(), notes or {}, paid or {}, sites or {}
+    site_names = ["Main workshop", "Nespresso factory"]
     wb = Workbook()
     period = f"{a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}"
     n_days = len(a["workdays"])
@@ -336,8 +338,8 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
              "Typical first start", "Typical last finish", "Hours first to last", "Gaps over 30 min per day",
              "Bench minutes per bench job", "Pace index (1.00 = team median)",
              "Share of day meant for bench work", "Paid bench hours per day", "Logged as share of paid",
-             "Jobs per day at target", "Change against now", "Bench log reliable", "Check"]
-    header(tc, 4, heads, [16, 9, 10, 9, 11, 11, 11, 9, 9, 9, 9, 10, 11, 12, 10, 10, 10, 10, 10, 80])
+             "Jobs per day at target", "Change against now", "Bench log reliable", "Check", "Site"]
+    header(tc, 4, heads, [16, 9, 10, 9, 11, 11, 11, 9, 9, 9, 9, 10, 11, 12, 10, 10, 10, 10, 10, 80, 16])
     by_tech = defaultdict(list)
     for r in a["tech_days"]:
         by_tech[r["tech"]].append(r)
@@ -345,7 +347,8 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     for f in a["fixes"]:
         cells[(f["brand"], f["kind"])].append(f["mins"])
     total = lambda r: r["repairs"] + r["quotes"] + r["stock_bench"] + r["stock_other"]  # noqa: E731
-    techs = sorted((t for t, rs in by_tech.items() if len(rs) >= 5), key=lambda t: -sum(total(r) for r in by_tech[t]))
+    techs = sorted((t for t, rs in by_tech.items() if len(rs) >= 5),
+                   key=lambda t: (sites.get(t, site_names[0]), -sum(total(r) for r in by_tech[t])))
     t0 = 5
     for i, t in enumerate(techs, t0):
         rs = by_tech[t]
@@ -377,17 +380,20 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         put(tc, i, 19, "No" if t in unreliable else "Yes", None, F_INPUT, FILL_INPUT, "center")
         put(tc, i, 20, notes.get(t) or f'=IF(AND(N{i}=1,G{i}<3),"Logs under 3 bench hours a day. Other duties? Set column N.","")',
             font=F_NOTE)
+        put(tc, i, 21, sites.get(t, site_names[0]))
     t1 = t0 + len(techs) - 1
     tot, rel = t1 + 1, t1 + 2
+    site_rows = {name: rel + 1 + k for k, name in enumerate(site_names)}
     ok = f',--($S${t0}:$S${t1}="Yes")'
-    for row, label, flag in ((tot, "Team, per working day", ""), (rel, "Team, reliable bench logs only", ok)):
+    by_site = [(row, f"{name}, per working day", f',--($U${t0}:$U${t1}="{name}")') for name, row in site_rows.items()]
+    for row, label, flag in [(tot, "Team, per working day", ""), (rel, "Team, reliable bench logs only", ok)] + by_site:
         put(tc, row, 1, label, font=F_BOLD, fill=FILL_TOTAL)
         put(tc, row, 2, (f"=SUMPRODUCT($B{t0}:$B{t1}{flag})" if flag else f"=SUM($B{t0}:$B{t1})") + f"/{n_days}",
             "0.0", F_BOLD, FILL_TOTAL)
         for c in (3, 4, 5, 6, 7, 15, 17):
             L = get_column_letter(c)
             put(tc, row, c, f"=SUMPRODUCT($B{t0}:$B{t1},{L}{t0}:{L}{t1}{flag})/{n_days}", "0.0", F_BOLD, FILL_TOTAL)
-        for c in (8, 9, 10, 11, 12, 13, 14, 19, 20):
+        for c in (8, 9, 10, 11, 12, 13, 14, 19, 20, 21):
             put(tc, row, c, None, fill=FILL_TOTAL)
         put(tc, row, 16, f"=IF(O{row}=0,0,G{row}/O{row})", "0%", F_BOLD, FILL_TOTAL)
         put(tc, row, 18, f"=IF(C{row}=0,0,Q{row}/C{row}-1)", "0%", F_BOLD, FILL_TOTAL)
@@ -414,7 +420,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     tc.cell(row=4, column=19).comment = Comment(
         "INPUT. 'No' where the on-bench status does not record the person's real bench time (for example they set it late, "
         "or do work that is not logged against a job). 'No' rows are left out of the second team row.", "Analysis")
-    nr = rel + 2
+    nr = rel + len(site_names) + 2
     for text in [
         "Team rows: columns B to G and O to Q are totals per working day (people x days worked), not averages of the rows above.",
         "Typical first start and last finish are medians of each person's days. Job mix differs between people, so compare "
@@ -621,6 +627,14 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         ("Logged share of paid hours, reliable bench logs only", f"=Technicians!P{rel}", "0%", "Logged bench hours divided by paid hours, leaving out people marked 'No' in Technicians column S. The better guide to spare capacity."),
         ("Jobs per technician per day, reliable bench logs only", f"=IF(Technicians!B{rel}=0,0,Technicians!C{rel}/Technicians!B{rel})", "0.0", "Jobs finished divided by technician-days, for the same people."),
     ]
+    for name, row in site_rows.items():      # the two sites are separate factories, so each gets its own figures
+        rows += [
+            (f"{name}: technicians with logged work per day", f"=Technicians!B{row}", "0.0", "People based at this site (Technicians column U)."),
+            (f"{name}: jobs finished per day", f"=Technicians!C{row}", "0.0", "Repairs, quote assessments and stock preparations by those people."),
+            (f"{name}: jobs per technician per day", f"=IF(Technicians!B{row}=0,0,Technicians!C{row}/Technicians!B{row})", "0.0", "Jobs finished divided by technician-days at this site."),
+            (f"{name}: bench hours logged per day", f"=Technicians!G{row}", "0.0", "Technicians column G, this site."),
+            (f"{name}: logged bench time as a share of paid hours", f"=Technicians!P{row}", "0%", "Logged bench hours divided by paid hours, this site."),
+        ]
     for i, (label, formula, fmt, how) in enumerate(rows, 11):
         put(sm, i, 1, label)
         put(sm, i, 2, formula, fmt, F_BOLD, None, "center")
@@ -637,6 +651,9 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
 "Two rows do not record real bench time and are marked 'No' in Technicians column S: David L and Bailey F. Both set the bench "
         "status differently from the others and spend much of their time preparing stock for sale (Nick, 07/12/2026). Team bench hours "
         "and 'technicians needed' include only their logged time, so both are understated.",
+        "The Nespresso factory is a separate site (Nick, 07/12/2026): Kevin Y, Jeff N, Brian Z, Hong D and Glenn L. It does the "
+        "Nes-Queue jobs and the capsule machines booked in the main Queue (models starting EN, BNE, BVE). Compare people within a "
+        "site, not across the two.",
         "Bench work is credited to the technician assigned to the job, not the login that set the on-bench status. Scott P's login "
         "starts jobs for Kyle B, Jesse J and JP R, and Glenn L worked under the David K login until 18/11/2026, so the login "
         "alone credits their work to the wrong person. Stock preparation is still counted by login.",
@@ -692,7 +709,8 @@ def main():
     unreliable = {t["name"] for t in roster["technicians"] if t.get("bench_log_reliable") is False}
     notes = {t["name"]: str(t["bench_note"]) for t in roster["technicians"] if t.get("bench_note")}
     paid = {t["name"]: float(t["paid_hours"]) for t in roster["technicians"] if t.get("paid_hours")}
-    build(a, args.out, args.paid_hours, args.target_share, unreliable, notes, paid)
+    sites = {t["name"]: "Nespresso factory" for t in roster["technicians"] if t.get("site") == "nespresso"}
+    build(a, args.out, args.paid_hours, args.target_share, unreliable, notes, paid, sites)
     print(f"{args.out}: {a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}, {len(a['workdays'])} working days, "
           f"{len(a['tech_days'])} technician-days, {len(a['visits'])} bench visits")
 

@@ -77,6 +77,13 @@ def _tat_summary(result: dict) -> dict | None:
     }
 
 
+SITES = {"main": "Main workshop", "nespresso": "Nespresso factory"}
+
+
+def site_name(site: str | None) -> str:
+    return SITES.get(site or "main", str(site).capitalize())
+
+
 def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
     """Bench hours the Queue needs against bench hours rostered. Only when capacity is counted in bench hours."""
     if result.get("unit") != "bench_hours":
@@ -86,7 +93,21 @@ def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
     needed = sum(float(e["job"].get("effort") or 0) for e in result["assignments"] + result["unallocated"])
     rostered = sum(t["daily_capacity"] for t in here)
     planned = sum(t["carry_over"] + t["assigned_units"] + t.get("queue_units", 0) for t in here)
+    sites = []
+    for site in sorted({t.get("site", "main") for t in here} | {e["job"].get("site") or "main" for e in
+                                                                result["assignments"] + result["unallocated"]}):
+        staff = [t for t in here if t.get("site", "main") == site]
+        need = sum(float(e["job"].get("effort") or 0) for e in result["assignments"] + result["unallocated"]
+                   if (e["job"].get("site") or "main") == site)
+        have = sum(t["daily_capacity"] for t in staff)
+        sites.append({"name": site_name(site), "technicians": len(staff), "needed": f"{need:.1f}", "rostered": f"{have:.1f}",
+                      "jobs": sum(1 for e in result["assignments"] + result["unallocated"] if (e["job"].get("site") or "main") == site),
+                      "allocated": sum(1 for e in result["assignments"] if (e["job"].get("site") or "main") == site),
+                      "planned": f"{sum(t['carry_over'] + t['assigned_units'] + t.get('queue_units', 0) for t in staff):.1f}",
+                      "short": need > have, "gap": f"{abs(need - have):.1f}",
+                      "equivalent": f"{need / day:.1f}" if day else ""})
     return {
+        "sites": sites,
         "needed": f"{needed:.1f}", "rostered": f"{rostered:.1f}", "planned": f"{planned:.1f}",
         "technicians": len(here), "full_time_equivalent": f"{needed / day:.1f}" if day else "",
         "rostered_equivalent": f"{rostered / day:.1f}" if day else "",
@@ -168,8 +189,8 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
                       "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
                       "queue_list": left_by_tech.get(t["id"], []),
                       "job_count": len(by_tech.get(t["id"], [])) + len(left_by_tech.get(t["id"], [])),
-                      "stream_label": ", ".join(t["streams"])})
-    techs.sort(key=lambda t: (-t["job_count"], t["name"]))
+                      "stream_label": ", ".join(t["streams"]), "site_label": site_name(t.get("site"))})
+    techs.sort(key=lambda t: (t.get("site", "main"), -t["job_count"], t["name"]))
     queue_workers = [t for t in techs if t.get("from_queue")]
     left = sum(len(t["queue_list"]) for t in queue_workers)
     tiles = [(total_jobs(result), "Jobs in Queue", "Queue and Nes-Queue"),

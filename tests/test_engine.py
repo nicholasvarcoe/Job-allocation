@@ -358,3 +358,23 @@ def test_paid_hours_per_person():
                            {"id": 2, "name": "Std"}]}
     long_day, std = load_techs(doc, {"unit": "bench_hours", "paid_hours": 8, "target_share": 0.75})
     assert long_day.daily_capacity == 3.75 and long_day.from_queue and std.daily_capacity == 6.0
+
+
+# ---------------------------------------------------------------- two sites
+
+def test_jobs_go_only_to_technicians_at_their_site():
+    rules = dict(RULES)
+    rules["derive"] = RULES["derive"] + [{"id": "site.nes", "area": "skills_brand", "set": {"site": "nespresso"},
+                                           "when": {"any": [{"stream": "nespresso"}, {"model": {"regex": "^(EN|BNE)"}}]}}]
+    rules["eligibility"] = [{"id": "site.same", "area": "skills_brand", "type": "site_match"}] + RULES["eligibility"]
+    ann = Tech(id=1, name="Ann", streams=["main"], brands={"Breville": 3, "DeLonghi": 3}, daily_capacity=5)
+    kev = Tech(id=2, name="Kev", streams=["main", "nespresso"], brands={"Breville": 3, "DeLonghi": 3}, daily_capacity=1,
+               site="nespresso")
+    jobs = [job(1, model="BES920BSS", site="main"), job(2, model="EN510.B", brand="DeLonghi", site="main"),
+            job(3, model="BNE800BSS", site="main"), job(4, stream="nespresso", model=None, site="main")]
+    res = allocate(jobs, [ann, kev], rules, RUN)
+    got = by_job(res)
+    assert got[1]["tech"] == "Ann" and got[2]["tech"] == "Kev"                 # the capsule machine goes to the factory
+    left = {u["job"]["job_number"]: u for u in res["unallocated"]}
+    assert set(left) == {3, 4} and all(u["category"] == "capacity_full" for u in left.values())   # never to Ann
+    assert jobs[1]["site"] == "nespresso" and jobs[0]["site"] == "main"

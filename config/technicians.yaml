@@ -3,6 +3,7 @@
 # brands: level 3 = main brand, 2 = regular, 1 = occasional. Remove a brand to stop allocating it.
 # daily_capacity: jobs a day. Drafted from history; it includes work that did not come through Queue.
 # enabled: false = never allocated. Drafted false where history shows field or commercial work only.
+# site: main (default) or nespresso. A job goes only to technicians at its site. rules.yaml decides a job's site.
 # bench_share: share of the paid day planned for Queue jobs on a bench (1.0 = full-time bench). Used when
 #   capacity.unit in settings.yaml is bench_hours: daily bench hours = paid_hours x target_share x bench_share.
 # pace: bench hours this person logged on their Queue jobs, divided by the fix-time table's hours for the jobs
@@ -35,6 +36,7 @@ technicians:
   - id: 68
     name: Kevin Y
     enabled: true
+    site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
     daily_capacity: 7
@@ -48,6 +50,7 @@ technicians:
   - id: 57
     name: Brian Z
     enabled: true
+    site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1}
     daily_capacity: 4
@@ -61,6 +64,7 @@ technicians:
   - id: 18
     name: Jeff N
     enabled: true
+    site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 3}
     daily_capacity: 4
@@ -181,6 +185,7 @@ technicians:
   - id: 52
     name: Hong D
     enabled: true
+    site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
     daily_capacity: 2
@@ -218,6 +223,7 @@ technicians:
   - id: 90
     name: Glenn L
     enabled: true
+    site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3}
     daily_capacity: 2

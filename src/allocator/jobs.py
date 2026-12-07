@@ -198,6 +198,7 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
             "parts_status": _parts_status(row, parts_by_job.get(job_id, [])),
             "fault": scrub(clean(row.get("FaultSummary"))),
             "effort": default_effort,
+            "site": "main",      # a derive rule moves a job to another site (rules.yaml)
             "tags": [],
         })
     return jobs

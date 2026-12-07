@@ -144,6 +144,7 @@ One entry per technician. The current file is a **draft generated from 120 days 
 | `id` | Business Manager employee number |
 | `enabled` | `false` = never allocated |
 | `streams` | Queues the technician works: `main`, `nespresso` |
+| `site` | `main` (default) or `nespresso`. A job goes only to technicians at its site. The `site.nespresso_factory` rule in `rules.yaml` decides which jobs belong to the Nespresso factory |
 | `brands` | Brand and level. 3 = main brand, 2 = regular, 1 = occasional. `"*": 1` = any brand |
 | `daily_capacity` | Jobs a day. Used when `capacity.unit` is `jobs` |
 | `bench_share` | Share of the paid day planned for Queue jobs on a bench. 1.0 = full-time bench. Used when `capacity.unit` is `bench_hours` |

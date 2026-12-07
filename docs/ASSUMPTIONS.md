@@ -7,13 +7,13 @@ Phase 1, as at 07/12/2026. Dry run: `samples/proposal_2026-12-07.html`.
 | Measure | Result |
 |---|---|
 | Jobs in Queue and Nes-Queue | 133 |
-| Allocated | 59, to 16 technicians |
-| Over capacity, stay in Queue | 46 (plus 1 with no qualified technician) |
+| Allocated | 64, to 14 technicians |
+| Over capacity, stay in Queue | 42 (5 main workshop, 37 Nespresso factory) |
 | Flagged for review | 27 (26 stale, 1 handling instruction) |
 | Sent back to a previous technician | 11 (7 rework, 4 already allocated in Business Manager) |
 | Warranty jobs to allocate | 61. None overdue, 3 due today, 1 with one day left. All 4 allocated |
-| By queue | Main 42 of 66 allocated. Nespresso 17 of 40 |
-| Bench hours | The 106 allocatable jobs need 116 bench hours. 17 technicians are rostered with 67. The proposal plans 64 |
+| By site | Main workshop: 31 of 36 jobs allocated; 52 bench hours needed, 43 rostered. Nespresso factory: 33 of 70; 64 needed, 28 rostered |
+| Bench hours | The 106 allocatable jobs need 116 bench hours. 14 technicians are rostered with 71. The proposal plans 69 |
 | Database writes | 0 |
 
 Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6.5 hours: 85% of 7.6 paid hours. The roster assumes all 17 enabled technicians are in. Over 02/11 to 04/12/2026 an average of 10.9 logged work on a given day, so leave must be entered in `technicians.yaml` or the proposal will load people who are away.
@@ -63,7 +63,7 @@ Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6
 |---|---|---|---|
 | 1 | **Power BI integration method.** A dataset the program queries, or a refreshed file it reads? | It is the only thing between manual runs and a 6:00am schedule | Ask whoever maintains the Power BI model which is simpler. Either fits the existing data source interface |
 | 2 | **Where the scheduled job runs** | Needs a machine that is on at 6:00am and can reach the data and a mail server | Decide with decision 1 |
-| 3 | **Nespresso queue.** Share technician capacity with the main queue, or ring-fence it? | Under the placeholder rules main-queue jobs outrank Nespresso jobs: 12 of 40 current Nes-Queue jobs were allocated, against 47 of 66 main | Adam to say how he splits it today. Either answer is a config change |
+| 3 | **Two sites.** RESOLVED by Nick 07/12/2026: Nespresso work is done at a separate factory (Kevin Y, Jeff N, Brian Z, Hong D, Glenn L) | A job is placed at the Nespresso factory when it is in Nes-Queue, or its model starts EN, BNE, BVE, BNV, BEC, GCV or GDV, or its brand is Nespresso, Fellow or Meraki. In the history the factory did all such jobs and the main workshop none (EN 241 to 0, BNE 299 to 6). 25 of the 75 main-Queue jobs on 07/12 were capsule machines that earlier proposals gave to main-workshop technicians | Confirm the model list, and that Fellow and Meraki belong at the factory with Brian Z |
 | 4 | **Adam's review of the roster draft** | Skills, brands, capacities and who is in scope are all inferred | Walk him through `config/technicians.yaml` with the sample email beside it |
 | 5 | **The 26 stale jobs** | They sit in Queue and will be flagged every morning until closed | Review once and move them to their true status in Business Manager |
 | 6 | **Pre-allocated jobs.** Should a technician already set on a queued job always be honoured? | Four Fellow jobs were pre-set to Brian Z and took all his capacity, which left an urgent Meraki job (790304) unallocated | Keep honouring them, and let Adam decide whether they may exceed capacity |

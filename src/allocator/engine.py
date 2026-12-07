@@ -40,6 +40,7 @@ class Tech:
     bench_share: float = 1.0            # share of the paid day planned for Queue jobs on a bench (bench_hours unit)
     pace: float = 1.0                   # bench time against the team for the same work; under 1 is faster
     from_queue: bool = False            # works from what is left in Queue; gets no jobs by score, only pinned ones
+    site: str = "main"                  # where the technician works; a job goes only to technicians at its site
     # run state
     carry_over: float = 0
     assigned_units: float = 0
@@ -113,7 +114,7 @@ def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
                             else float(t.get("daily_capacity") or 0)),
             works=works, leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
             queue_status_id=t.get("queue_status_id"), bench_share=share, pace=pace if hours_mode else 1.0,
-            from_queue=bool(t.get("works_from_queue", False)),
+            from_queue=bool(t.get("works_from_queue", False)), site=str(t.get("site", "main")),
         ))
     return techs
 
@@ -282,7 +283,13 @@ def _elig_excludes(rule, job, tech):
     return not any(matches(c, job) for c in tech.excludes), "technician exclusion applies"
 
 
-ELIGIBILITY_TYPES = {"stream_skill": _elig_stream, "brand_skill": _elig_brand, "tech_excludes": _elig_excludes}
+def _elig_site(rule, job, tech):
+    site = job.get("site") or "main"
+    return tech.site == site, f"job is done at the {site} site"
+
+
+ELIGIBILITY_TYPES = {"stream_skill": _elig_stream, "brand_skill": _elig_brand, "tech_excludes": _elig_excludes,
+                     "site_match": _elig_site}
 
 
 def _pin_preallocated(rule, job):
@@ -512,6 +519,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             "daily_capacity": t.daily_capacity, "carry_over": t.carry_over, "assigned_units": t.assigned_units,
             "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
             "bench_share": t.bench_share, "pace": t.pace, "works": t.works,
-            "from_queue": t.from_queue, "queue_units": t.queue_units, "queue_jobs": t.queue_jobs,
+            "from_queue": t.from_queue, "queue_units": t.queue_units, "queue_jobs": t.queue_jobs, "site": t.site,
         } for t in techs],
     }

@@ -71,10 +71,11 @@
   {% if bench %}
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:20px;"><tr><td style="border:1px solid {{ line }};border-left:4px solid {{ warn if bench.short else accent }};padding:8px 12px;font-size:13px;">
     <b>Bench hours.</b>
-    The jobs in Queue need <b>{{ bench.needed }}</b> bench hours at team pace, the work of {{ bench.full_time_equivalent }} full-time bench technicians.
-    {{ bench.technicians }} technicians are rostered with <b>{{ bench.rostered }}</b> bench hours for Queue jobs.
-    {% if bench.short %}The Queue is {{ bench.gap }} hours more than the roster can do today.{% else %}That leaves {{ bench.gap }} rostered hours with no Queue work.{% endif %}
-    This proposal plans {{ bench.planned }} hours, {{ bench.planned_pct }}% of the rostered hours.
+    {% for s in bench.sites %}
+    <b>{{ s.name }}:</b> {{ s.jobs }} jobs need <b>{{ s.needed }}</b> bench hours at team pace, the work of {{ s.equivalent }} full-time bench technicians. {{ s.technicians }} technician{{ "" if s.technicians == 1 else "s" }} rostered with <b>{{ s.rostered }}</b> hours.
+    {% if s.short %}The Queue is {{ s.gap }} hours more than the roster can do today.{% else %}That leaves {{ s.gap }} rostered hours with no Queue work.{% endif %}
+    {{ s.allocated }} jobs allocated, {{ s.planned }} hours planned.<br>
+    {% endfor %}
     <span style="color:{{ muted }};">A full bench day is {{ bench.day }} hours ({{ bench.target_pct }}% of {{ bench.paid_hours }} paid hours).</span>
   </td></tr></table>
   {% endif %}
@@ -82,7 +83,7 @@
   <div style="font-size:16px;font-weight:bold;margin:0 0 6px 0;">Load by technician</div>
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-bottom:24px;">
     <tr>
-      <th style="{{ th }}">Technician</th><th style="{{ th }}">Queues</th>
+      <th style="{{ th }}">Technician</th><th style="{{ th }}">Site</th>
       {% if has_activity %}<th style="{{ th }}">Last active</th>{% endif %}
       {% if hours_mode %}
       <th style="{{ th }}text-align:right;">Jobs</th><th style="{{ th }}text-align:right;">Bench hours planned</th>
@@ -95,7 +96,7 @@
     {% for t in techs %}
     <tr>
       <td style="{{ td }}"><b>{{ t.name }}</b>{% if t.from_queue %}<br><span style="color:{{ muted }};font-size:12px;">works from the Queue</span>{% endif %}</td>
-      <td style="{{ td }}">{{ t.stream_label }}</td>
+      <td style="{{ td }}">{{ t.site_label }}</td>
       {% if has_activity %}<td style="{{ td }}white-space:nowrap;{% if t.check %}color:{{ warn }};font-weight:bold;{% endif %}">{{ t.last_active }}{% if t.check %} &middot; check{% endif %}</td>{% endif %}
       {% if hours_mode %}
       <td style="{{ td }}text-align:right;">{{ t.job_count }}</td>

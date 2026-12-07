@@ -16,7 +16,8 @@
 #   stream (main | nespresso), status_id, brand, manufacturer, model, product_type_id, account, account_id,
 #   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, priority,
 #   age_days (calendar days since the job entered Queue), business_days (Mon to Fri, less public holidays),
-#   parts_status (none_listed | in_stock | waiting), preallocated_tech_id, parent_job_number,
+#   site (main unless a derive rule sets it), parts_status (none_listed | in_stock | waiting),
+#   preallocated_tech_id, parent_job_number,
 #   days_since_parent, prior_job_number, days_since_prior, shelf_location, fault, tags, effort
 # Tests: value | {in: [..]} | {not_in: [..]} | {gte: n} | {gt: n} | {lte: n} | {lt: n} |
 #        {contains: "text"} | {regex: "pattern"} | {blank: true} | {has: tag}   plus any: / all: / not:
@@ -43,6 +44,21 @@ derive:
     when: {brand: {blank: true}, fault: {contains: "NESPRESSO"}}
     set: {brand: Nespresso}
     note: Brand read from the job text (Nespresso)
+
+  # CONFIRMED by Nick 07/12/2026: Nespresso work is done at a different factory. Kevin Y, Jeff N, Brian Z, Hong D and
+  # Glenn L work there. From the status history (12/10 to 04/12/2026) that factory does every Nes-Queue job and every
+  # capsule machine booked in the main Queue (model numbers starting EN, BNE, BVE, BNV, BEC, GCV, GDV). The main
+  # workshop does none of those. Fellow and Meraki are Brian Z's brands, so they are placed there too (DRAFT).
+  - id: site.nespresso_factory
+    area: skills_brand
+    enabled: true
+    when:
+      any:
+        - {stream: nespresso}
+        - {model: {regex: "^(EN|BNE|BVE|BNV|BEC|GCV|GDV)"}}
+        - {brand: {in: [Nespresso, Fellow, Meraki]}}
+    set: {site: nespresso}
+    note: Done at the Nespresso factory
 
   # CONFIRMED by Nick 07/12/2026: a job charged to a manufacturer account is a warranty job.
   - id: warranty.manufacturer_account
@@ -147,6 +163,12 @@ priority:
     note: Warranty job
 
 eligibility:
+  - id: site.same_site
+    area: skills_brand
+    enabled: true
+    type: site_match
+    note: Technician works at the job's site
+
   - id: skills.stream
     area: skills_brand
     enabled: true
