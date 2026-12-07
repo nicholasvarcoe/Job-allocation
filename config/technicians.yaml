@@ -10,6 +10,9 @@
 #   they started (analysis/fix_times.py, 02/11 to 04/12/2026). Under 1.00 is faster. A job's hours are
 #   multiplied by it. Set to 1.00 where there are under 30 jobs or the bench log is not reliable.
 #   Bench work is credited to the technician assigned to the job, not the login that set the status.
+# families: machine families the person started 5 or more of in the last 5 weeks (printed by analysis/fix_times.py;
+#   window and threshold in settings.yaml, machine_family). They get those machines first; others still can when they are full.
+#   pace is measured against the same families, so it compares like with like.
 # bench_hours: optional. This person's bench hours a day for Queue jobs, used in place of the formula.
 # paid_hours: optional. This person's paid hours a day, when not the standard in settings.yaml.
 # works_from_queue: true = not given jobs. The others are allocated first, and the email lists what is left
@@ -23,14 +26,16 @@ technicians:
     enabled: true
     streams: [main]
     brands: {DeLonghi: 3, Breville: 2, Sunbeam: 1}
+    families: [BES870, BES880, BES878, BES881, ECAM320, ECAM290, ECAM220, BES876, ECAM610, ECAM450, EXAM440, ECAM12, ECAM350, ECAM22, BES500]
     daily_capacity: 12
     bench_share: 1.0  # full-time bench
-    pace: 0.65        # 272 jobs
+    pace: 0.70        # 272 jobs
     paid_hours: 10.4   # Nick, 07/12/2026: he normally works 50 to 54 hours a week. 52 / 5 days
     works_from_queue: false  # Tried and backed out 07/12/2026 (Nick). Patrick is allocated like everyone else until his role is decided
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
-    excludes: []         # e.g. - {tags: {has: hard}}
+    excludes:
+      - {tags: {has: oracle_dual_boiler}}   # Nick, 07/12/2026: he did none in five weeks; keep him off them
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
     # history: 1060 jobs. DeLonghi 623, Breville 395, Sunbeam 36, (no brand) 4, Ariete 1. Streams: main 1060, nespresso 0, field 0.
   - id: 68
@@ -39,6 +44,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
+    families: [BNE900, BNE800, BNE500, EN510, EN640]
     daily_capacity: 7
     bench_share: 1.0  # Nick, 07/12/2026: on the bench a lot. Standard 7.6-hour weekday; his extra hours are Saturdays
     pace: 0.70        # 140 jobs
@@ -53,9 +59,10 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1}
+    families: [EN267, BVE850, BNE500, EN510, EN640]
     daily_capacity: 4
     bench_share: 0.4  # DRAFT. Nick, 07/12/2026: a manager. 0.4 is his logged bench time against paid hours
-    pace: 0.50        # 56 jobs
+    pace: 0.55        # 56 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -67,6 +74,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 3}
+    families: [EN510, EN640, BVE850, EN267, EN167]
     daily_capacity: 4
     bench_share: 1.0  # full-time bench
     pace: 1.00        # 94 jobs
@@ -80,9 +88,10 @@ technicians:
     enabled: true
     streams: [main]
     brands: {Breville: 3}
+    families: [BES980, BES870, BES990, BES878]
     daily_capacity: 4
     bench_share: 1.0  # full-time bench
-    pace: 1.35        # 63 jobs
+    pace: 1.20        # 63 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -93,9 +102,10 @@ technicians:
     enabled: true
     streams: [main]
     brands: {Breville: 3, Sunbeam: 1}
+    families: [BES980, BES920, BES990]
     daily_capacity: 4
     bench_share: 0.7  # Nick, 07/12/2026: 70% confirmed. He also hands out jobs to Kyle B, Jesse J and JP R, and that is to continue
-    pace: 0.80        # 72 jobs
+    pace: 0.70        # 72 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -110,6 +120,7 @@ technicians:
     bench_note: "Later day, logs bench status differently, prepares stock for sale (Nick, 07/12/2026). Bench time under-recorded."
     streams: [main]
     brands: {DeLonghi: 3}
+    families: [ECAM290, EC9355, ECAM450, ECAM370, EC885, ECAM610, ESAM6600]
     daily_capacity: 4
     bench_share: 0.5  # Nick, 07/12/2026: about half the day; the rest is stock preparation
     pace: 1.00        # bench log not reliable, so team pace
@@ -123,6 +134,7 @@ technicians:
     enabled: true
     streams: [main]
     brands: {DeLonghi: 3}
+    families: [EC9155, EC9555, EC9355, EC9335]
     daily_capacity: 4
     bench_share: 0.6  # DRAFT from data: 41% of his bench time is stock jobs that do not come through Queue
     pace: 1.40        # 49 jobs
@@ -139,6 +151,7 @@ technicians:
     bench_note: "Similar to David L: logs bench status differently, prepares stock for sale (Nick, 07/12/2026). Bench time under-recorded."
     streams: [main]
     brands: {Breville: 3}
+    families: [BES870, BES500]
     daily_capacity: 3
     bench_share: 0.5  # Nick, 07/12/2026: about half the day; the rest is stock preparation
     pace: 1.00        # bench log not reliable, so team pace
@@ -163,9 +176,10 @@ technicians:
     enabled: true
     streams: [main]
     brands: {Breville: 3, DeLonghi: 2, Saeco: 1}
+    families: [BVE850, BES980, ENV90]
     daily_capacity: 3
     bench_share: 0.6  # DRAFT from data: 42% of his bench time is stock jobs that do not come through Queue
-    pace: 1.15        # 44 jobs
+    pace: 1.05        # 44 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -188,9 +202,10 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
+    families: [BVE850, ENV300, BNE800, BNE500]
     daily_capacity: 2
     bench_share: 1.0  # full-time bench
-    pace: 1.75        # 73 jobs
+    pace: 1.40        # 73 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -226,6 +241,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3}
+    families: [BNE500, BNE800]
     daily_capacity: 2
     bench_share: 1.0  # Nick, 07/12/2026: works Queue jobs. Full-time bench assumed. Confirm
     pace: 1.00        # 64 jobs, recorded under the David K login until 18/11/2026 (Nick confirmed). Recheck after two weeks under his own login
@@ -263,9 +279,10 @@ technicians:
     bench_note: "New and still learning (Nick, 07/12/2026). Slower pace expected for now."
     streams: [main]
     brands: {Breville: 3}
+    families: [BES980, BES990, BES920]
     daily_capacity: 1
     bench_share: 1.0  # full-time bench: 7.0 bench hours a day on his own jobs, most started under Scott P's login
-    pace: 1.30        # 48 jobs. Nick, 07/12/2026: new and still learning
+    pace: 1.20        # 48 jobs. Nick, 07/12/2026: new and still learning
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
@@ -300,6 +317,7 @@ technicians:
     enabled: true
     streams: [main]
     brands: {Breville: 3}
+    families: [BES920]
     daily_capacity: 1
     bench_share: 0.35 # DRAFT from data: 2.2 bench hours a day on his own jobs. Confirm
     pace: 1.00        # 13 jobs only, so team pace

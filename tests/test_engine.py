@@ -390,3 +390,34 @@ def test_fix_times_extended_warranty_class():
     # A table built before the class existed: extended warranty falls back to the "other" figure.
     old = FixTimes({"default": {"warranty": 0.9, "other": 1.3}})
     assert old.hours({"model": None, "brand": None, "tags": ["extended_warranty"]}) == (1.3, "average")
+
+
+# ---------------------------------------------------------------- machine families
+
+def test_model_family():
+    from allocator.jobs import model_family
+
+    assert model_family("BES980BSS") == "BES980" and model_family("bes980bks") == "BES980"
+    assert model_family("ECAM610.75.MB") == "ECAM610" and model_family("EN510.B") == "EN510"
+    assert model_family("Incanto") is None and model_family(None) is None
+
+
+def test_fix_times_use_the_family_before_the_brand():
+    from allocator.effort import FixTimes
+
+    ft = FixTimes({"default": {"other": 1.4}, "brands": {"Breville": {"other": 1.6}},
+                   "families": {"BES980": {"other": 3.0}}, "models": {"BES980BSS": {"other": 3.2}}})
+    assert ft.hours({"model": "BES980BSS", "family": "BES980", "brand": "Breville", "tags": []}) == (3.2, "model")
+    assert ft.hours({"model": "BES980BKS", "family": "BES980", "brand": "Breville", "tags": []}) == (3.0, "family")
+    assert ft.hours({"model": "BES870BSS", "family": "BES870", "brand": "Breville", "tags": []}) == (1.6, "brand")
+
+
+def test_family_experience_is_a_preference_not_a_restriction():
+    rules = dict(RULES)
+    rules["score"] = [{"id": "fam", "area": "skills_brand", "type": "family_match", "weight": 15}] + RULES["score"]
+    knows = Tech(id=1, name="Knows", streams=["main"], brands={"Breville": 1}, daily_capacity=1, families=["BES980"])
+    other = Tech(id=2, name="Other", streams=["main"], brands={"Breville": 3}, daily_capacity=5)
+    jobs = [job(1, model="BES980BSS", family="BES980"), job(2, model="BES980BKS", family="BES980")]
+    got = by_job(allocate(jobs, [knows, other], rules, RUN))
+    assert got[1]["tech_id"] == 1          # the technician who repairs the family gets it first, despite the lower brand level
+    assert got[2]["tech_id"] == 2          # once that technician is full, the job still goes to someone qualified

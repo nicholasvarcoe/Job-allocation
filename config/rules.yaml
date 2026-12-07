@@ -14,6 +14,7 @@
 #
 # Job fields you can use in "when":
 #   stream (main | nespresso), status_id, brand, manufacturer, model, product_type_id, account, account_id,
+#   family (machine family from the model: BES980BSS -> BES980; pattern in settings.yaml),
 #   account_group (manufacturer | extended | other, from the account lists in settings.yaml),
 #   warranty_class, is_urgent, is_commercial, is_repeat_repair, is_stopped, hours, priority,
 #   age_days (calendar days since the job entered Queue), business_days (Mon to Fri, less public holidays),
@@ -78,6 +79,16 @@ derive:
     when: {account_group: extended}
     add_tags: [extended_warranty]
     note: Extended warranty job (fixed fee)
+
+  # Breville Oracle and Dual Boiler machines (BES900, BES920, BES980, BES985, BES990, BES995, BEP920). Scott P, Kyle B,
+  # JP R, Jesse J and Khan Q repair these. Patrick H did none in five weeks and is kept off them (Nick 07/12/2026)
+  # by an exclusion in technicians.yaml that uses this tag.
+  - id: machine.oracle_dual_boiler
+    area: skills_brand
+    enabled: true
+    when: {family: {regex: "^(BES9|BEP9)"}}
+    add_tags: [oracle_dual_boiler]
+    note: Oracle or Dual Boiler machine
 
   # PLACEHOLDER. What makes a job "hard"? Here: a labour allowance of 2.5 hours or more.
   - id: balance.tag_hard_jobs
@@ -221,6 +232,16 @@ pin:
     overflow_units: 0           # extra jobs above daily capacity allowed for rework
 
 score:
+  # Nick 07/12/2026: technicians who have repaired the machine family recently get it first. A preference, not a
+  # restriction: when they are full for the day, anyone qualified for the brand can still take the job.
+  # The weight is above every other score rule combined, so experience decides first.
+  - id: skills.family_experience
+    area: skills_brand
+    enabled: true
+    type: family_match
+    weight: 15                  # points when the family is in the technician's "families" list in technicians.yaml
+    note: Repairs this machine family
+
   - id: skills.brand_strength
     area: skills_brand
     enabled: true

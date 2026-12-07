@@ -105,6 +105,16 @@ def redact(text: str | None) -> str | None:
     return text
 
 
+DEFAULT_FAMILY_PATTERN = r"^([A-Z]{2,5})\s?(\d{2,4})"
+
+
+def model_family(model: Any, pattern: str | None = None) -> str | None:
+    """The machine family of a model number: BES980BSS -> BES980, ECAM610.75.MB -> ECAM610. None when it has no match."""
+    text = str(model or "").strip().upper()
+    found = re.match(pattern or DEFAULT_FAMILY_PATTERN, text) if text else None
+    return "".join(g for g in found.groups() if g) if found else None
+
+
 def _id(value: Any) -> int | None:
     v = to_int(value)
     return v if v else None  # 0 means "none" in Business Manager
@@ -130,6 +140,7 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
     accounts = {int(k): v for k, v in (settings.get("accounts") or {}).items()}
     extended = {int(k): v for k, v in (settings.get("extended_warranty") or {}).items()}
     aliases = {str(k).casefold(): v for k, v in (settings.get("brand_aliases") or {}).items()}
+    family_pattern = (settings.get("machine_family") or {}).get("pattern")
     capacity = settings.get("capacity") or {}
     # In bench hours the effort comes from the fix-time table after the derive rules have run (engine.allocate).
     default_effort = None if capacity.get("unit") == "bench_hours" else float(capacity.get("default_effort", 1))
@@ -180,6 +191,7 @@ def build_jobs(extract: Extract, settings: dict, run_date: date) -> list[dict[st
             "manufacturer": manufacturer,
             "brand": brand,
             "model": clean(row.get("ModelNumber")),
+            "family": model_family(row.get("ModelNumber"), family_pattern),
             "product_type_id": _id(row.get("DescriptionCNTR")),
             "warranty_class": to_int(row.get("WarrantyClassIndex")),
             "is_urgent": to_flag(row.get("IsUrgent")),

@@ -149,6 +149,7 @@ One entry per technician. The current file is a **draft generated from 120 days 
 | `brands` | Brand and level. 3 = main brand, 2 = regular, 1 = occasional. `"*": 1` = any brand |
 | `daily_capacity` | Jobs a day. Used when `capacity.unit` is `jobs` |
 | `bench_share` | Share of the paid day planned for Queue jobs on a bench. 1.0 = full-time bench. Used when `capacity.unit` is `bench_hours` |
+| `families` | Machine families the person started 5 or more of in the last 5 weeks (BES980BSS and BES980BKS are both BES980). The `skills.family_experience` rule gives them those machines first; others can still take one when they are full. Window, threshold and the family pattern are under `machine_family` in `settings.yaml` |
 | `pace` | Bench hours the person logs on their Queue jobs against the fix-time table's hours for the same jobs. Under 1.00 is faster. A job's hours are multiplied by it |
 | `bench_hours` | Optional. Bench hours a day for this person, in place of paid hours x target share x `bench_share` |
 | `paid_hours` | Optional. This person's paid hours a day, when not the standard in `settings.yaml` |
@@ -186,7 +187,7 @@ With `capacity.unit: bench_hours` the allocator fills each technician's bench ho
 | Item | How it is set |
 |---|---|
 | Technician's bench hours | `paid_hours` x `target_share` x `bench_share`, or `bench_hours` when given |
-| Job's bench hours | Looked up in `config/fix_times.yaml`: model, then brand, then the class average. Class is warranty (manufacturer account), extended (extended warranty account) or other |
+| Job's bench hours | Looked up in `config/fix_times.yaml`: model, then machine family, then brand, then the class average. Class is warranty (manufacturer account), extended (extended warranty account) or other |
 | Hours charged to the technician | Job's bench hours x the technician's `pace` |
 | Email | Shows bench hours the Queue needs against bench hours rostered, and hours planned per technician |
 
@@ -198,7 +199,7 @@ Rebuild the fix-time table from a fresh history extract:
 python analysis/fix_times.py --jobs jobs.csv --status status_history.csv
 ```
 
-It writes `config/fix_times.yaml` and prints, per technician, the figures behind `pace` and `bench_share`. Those two are set by hand in `technicians.yaml`. To go back to job counts, set `capacity.unit: jobs`.
+It writes `config/fix_times.yaml` and prints, per technician, the figures behind `pace` and `bench_share` and the `families` list. Those three are set by hand in `technicians.yaml`. To go back to job counts, set `capacity.unit: jobs`.
 
 Adding or changing a rule needs no code change, as long as it uses an existing rule type:
 

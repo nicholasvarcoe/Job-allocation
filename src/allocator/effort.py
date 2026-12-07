@@ -10,7 +10,7 @@ from .engine import ConfigError
 
 
 class FixTimes:
-    """Lookup order: model, then brand, then the class default.
+    """Lookup order: model, then machine family, then brand, then the class default.
 
     Class: warranty (job tagged 'warranty'), extended (tagged 'extended_warranty') or other."""
 
@@ -22,7 +22,7 @@ class FixTimes:
             raise ConfigError("fix_times: the 'default' block is empty")
         fold = lambda block: {str(name).casefold(): {str(c): float(h) for c, h in (by or {}).items()}  # noqa: E731
                               for name, by in (block or {}).items()}
-        self.models, self.brands = fold(doc.get("models")), fold(doc.get("brands"))
+        self.models, self.brands, self.families = fold(doc.get("models")), fold(doc.get("brands")), fold(doc.get("families"))
         self.basis = doc.get("basis") or {}
 
     @classmethod
@@ -34,7 +34,8 @@ class FixTimes:
 
     def hours(self, job: dict) -> tuple[float, str]:
         cls = self.job_class(job)
-        for level, table, key in (("model", self.models, job.get("model")), ("brand", self.brands, job.get("brand"))):
+        for level, table, key in (("model", self.models, job.get("model")), ("family", self.families, job.get("family")),
+                                  ("brand", self.brands, job.get("brand"))):
             value = table.get(str(key).casefold(), {}).get(cls) if key else None
             if value:
                 return value, level

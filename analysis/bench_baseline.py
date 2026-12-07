@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import yaml
+from allocator.jobs import model_family
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.comments import Comment
@@ -249,6 +250,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     unreliable, notes, paid, sites = unreliable or set(), notes or {}, paid or {}, sites or {}
     site_names = ["Main workshop", "Nespresso factory"]
     ext = list(a.get("extended") or [])
+    family = lambda model: model_family(model, a.get("family_pattern")) or "(no family)"  # noqa: E731
     wb = Workbook()
     period = f"{a['start']:%d/%m/%Y} to {a['end']:%d/%m/%Y}"
     n_days = len(a["workdays"])
@@ -606,7 +608,6 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         for x in ev:
             per[x["tech"]].add(x["card"])
         order = sorted(per, key=lambda k: -len(per[k]))
-        charted = sum(1 for k in order if len(per[k]) >= 5)
         t0 = h0 + 1
         t1 = t0 + len(order) - 1
         for i, name in enumerate(order, t0):
@@ -619,17 +620,47 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         nr2 = t1 + 2
         for text in [
             "A job two technicians worked on counts once for each, so the technician rows can add to more than the account total.",
-            "Rows with fewer than 5 jobs are too few to judge and are left off the chart. David L and Bailey F do not log real bench "
-            "time (Technicians column S), so their hours per job are understated.",
+            "Technicians repair different machines, so this table does not compare like with like. Patrick H repairs the Barista "
+            "range and De'Longhi automatics and no Oracle or Dual Boiler machines; JP R, Khan Q, Scott P and Kyle B repair those. "
+            "Use the machine family tables below to compare.",
+            "David L and Bailey F do not log real bench time (Technicians column S), so their hours per job are understated.",
             "Bench hours are those logged in the period only. A job that went on the bench again after the period is understated."]:
             note(xw, nr2, text, span=8)
             nr2 += 1
-        if charted:
+        nr2 += 1
+        xw.cell(row=nr2, column=1, value="By machine family (5 or more jobs)").font = F_BOLD
+        header(xw, nr2 + 1, ["Machine family", "Jobs on a bench", "Bench hours", "Bench hours per job"])
+        fam_jobs = defaultdict(set)
+        pair_jobs = defaultdict(set)
+        for x in ev:
+            fam_jobs[family(x["model"])].add(x["card"])
+            pair_jobs[(family(x["model"]), x["tech"])].add(x["card"])
+        fams = [f for f in sorted(fam_jobs, key=lambda f: -len(fam_jobs[f])) if len(fam_jobs[f]) >= 5 and f != "(no family)"]
+        f0 = nr2 + 2
+        for i, f in enumerate(fams, f0):
+            put(xw, i, 1, f)
+            put(xw, i, 2, len(fam_jobs[f]), "0")
+            put(xw, i, 3, f"=SUMPRODUCT(SUMIFS(BenchVisits!$F:$F,BenchVisits!$N:$N,$A{i},BenchVisits!$L:$L,$A${a0}:$A${a1}))/60", "0.0")
+            put(xw, i, 4, f"=IF(B{i}=0,0,C{i}/B{i})", "0.00")
+        f1 = f0 + len(fams) - 1
+        p0 = f1 + 3
+        xw.cell(row=p0 - 1, column=1, value="Same machine family, by technician (3 or more jobs each)").font = F_BOLD
+        header(xw, p0, ["Machine family", "Technician", "Jobs on a bench", "Bench hours", "Bench hours per job"])
+        pairs = [k for k in sorted(pair_jobs, key=lambda k: (-len(fam_jobs[k[0]]), k[0], -len(pair_jobs[k]))) if len(pair_jobs[k]) >= 3 and k[0] in fams]
+        for i, (f, who) in enumerate(pairs, p0 + 1):
+            put(xw, i, 1, f)
+            put(xw, i, 2, who)
+            put(xw, i, 3, len(pair_jobs[(f, who)]), "0")
+            put(xw, i, 4, f"=SUMPRODUCT(SUMIFS(BenchVisits!$F:$F,BenchVisits!$B:$B,$B{i},BenchVisits!$N:$N,$A{i},BenchVisits!$L:$L,$A${a0}:$A${a1}))/60", "0.0")
+            put(xw, i, 5, f"=IF(C{i}=0,0,D{i}/C{i})", "0.00")
+        note(xw, p0 + len(pairs) + 2, "Compare technicians within a machine family only. A family listed under one technician alone is repaired "
+                                      "by that person only, so there is nobody to compare with.", span=8)
+        if fams:
             cx = BarChart()
             cx.type = "bar"
-            cx.add_data(Reference(xw, min_col=5, min_row=h0, max_row=t0 + charted - 1), titles_from_data=True)
-            cx.set_categories(Reference(xw, min_col=1, min_row=t0, max_row=t0 + charted - 1))
-            style_chart(cx, "Extended warranty: bench hours per job, by technician (5 or more jobs)", "", "Bench hours per job", 18, 10)
+            cx.add_data(Reference(xw, min_col=4, min_row=f0 - 1, max_row=f1), titles_from_data=True)
+            cx.set_categories(Reference(xw, min_col=1, min_row=f0, max_row=f1))
+            style_chart(cx, "Extended warranty: bench hours per job, by machine family", "", "Bench hours per job", 18, 11)
             cx.legend = None
             cx.x_axis.title = None
             cx.gapWidth = 60
@@ -642,7 +673,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
     # ---------------- BenchVisits (data)
     bv = wb.create_sheet("BenchVisits")
     header(bv, 1, ["Job number", "Technician", "Date", "On bench", "Off bench", "Minutes", "Job type", "Left bench finished",
-                   "Next status", "Brand", "Model", "Account", "Queue"], [11, 16, 12, 9, 9, 9, 17, 10, 30, 16, 18, 12, 16])
+                   "Next status", "Brand", "Model", "Account", "Queue", "Machine family"], [11, 16, 12, 9, 9, 9, 17, 10, 30, 16, 18, 12, 16, 14])
     for i, x in enumerate(sorted(a["visits"], key=lambda x: x["t0"]), 2):
         put(bv, i, 1, int(x["card"]) if str(x["card"]).isdigit() else x["card"], "0")
         put(bv, i, 2, x["tech"])
@@ -657,8 +688,9 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         put(bv, i, 11, x["model"])
         put(bv, i, 12, x["account"])
         put(bv, i, 13, x["queue"])
+        put(bv, i, 14, family(x["model"]))
     bv.freeze_panes = "C2"
-    bv.auto_filter.ref = f"A1:M{len(a['visits']) + 1}"
+    bv.auto_filter.ref = f"A1:N{len(a['visits']) + 1}"
 
     # ---------------- Summary content
     sm["A1"] = "Bravo Repair Centre: bench baseline"
@@ -788,6 +820,7 @@ def main():
     to_date = lambda s: datetime.strptime(s, "%Y-%m-%d").date() if s else None  # noqa: E731
     a = analyse(jobs, seq, names, settings.get("brand_aliases") or {}, {**accounts, **extended}, statuses,
                 to_date(args.start), to_date(args.end))
+    a["family_pattern"] = (settings.get("machine_family") or {}).get("pattern")
     a["extended"] = list(extended.values())      # extended warranty accounts (third-party work)
     unreliable = {t["name"] for t in roster["technicians"] if t.get("bench_log_reliable") is False}
     notes = {t["name"]: str(t["bench_note"]) for t in roster["technicians"] if t.get("bench_note")}

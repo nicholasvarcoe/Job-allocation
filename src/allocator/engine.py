@@ -41,6 +41,7 @@ class Tech:
     pace: float = 1.0                   # bench time against the team for the same work; under 1 is faster
     from_queue: bool = False            # works from what is left in Queue; gets no jobs by score, only pinned ones
     site: str = "main"                  # where the technician works; a job goes only to technicians at its site
+    families: list[str] = field(default_factory=list)   # machine families the technician has repaired recently
     # run state
     carry_over: float = 0
     assigned_units: float = 0
@@ -115,6 +116,7 @@ def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
             works=works, leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
             queue_status_id=t.get("queue_status_id"), bench_share=share, pace=pace if hours_mode else 1.0,
             from_queue=bool(t.get("works_from_queue", False)), site=str(t.get("site", "main")),
+            families=[str(f).upper() for f in (t.get("families") or [])],
         ))
     return techs
 
@@ -330,8 +332,15 @@ def _score_prefer_specialist(rule, job, tech, techs):
     return float(rule.get("weight", 1)) / max(1, len([b for b in tech.brands if b != "*"]))
 
 
+def _score_family_match(rule, job, tech, techs):
+    """Points when the technician has repaired this machine family recently. A preference, not a restriction."""
+    family = str(job.get("family") or "").upper()
+    return float(rule.get("weight", 1)) if family and family in tech.families else 0.0
+
+
 SCORE_TYPES = {"brand_level": _score_brand_level, "load_balance": _score_load_balance,
-               "spread_tag": _score_spread_tag, "prefer_specialist": _score_prefer_specialist}
+               "spread_tag": _score_spread_tag, "prefer_specialist": _score_prefer_specialist,
+               "family_match": _score_family_match}
 
 
 def validate_rules(doc: dict) -> None:
