@@ -1,4 +1,4 @@
--- Daily extract 1 of 3. Read only.
+-- Daily extract 1 of 4. Read only.
 -- Every job now in Queue (status 10 or 54) with the fields the rules need.
 -- No customer names, phones or addresses. Account name shows for manufacturer/agent accounts only.
 SELECT

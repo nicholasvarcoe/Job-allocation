@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from . import __version__, config as config_mod, mailer, render, runlog
 from .datasource import make_source
-from .engine import ConfigError, WEEKDAYS, allocate
+from .engine import ConfigError, WEEKDAYS, allocate, match_techs
 from .jobs import build_jobs
 
 
@@ -27,12 +27,19 @@ def _run(args) -> int:
 
     extract = make_source(cfg.settings.get("data_source", {}), cfg.timezone, args.data).load()
     jobs = build_jobs(extract, cfg.settings, run_date)
-    result = allocate(jobs, cfg.techs(), cfg.rules, run_date, extract.carry_over, unit=cfg.unit,
-                      effort_model=cfg.effort_model(), overrun=float(cfg.capacity.get("overrun", 0)))
+    techs = cfg.techs()
+    result = allocate(jobs, techs, cfg.rules, run_date, extract.carry_over, unit=cfg.unit,
+                      effort_model=cfg.effort_model(), overrun=float(cfg.capacity.get("overrun", 0)),
+                      away_today=match_techs(args.away, techs))
 
-    run_id = now.strftime("%Y%m%d-%H%M%S")
+    log_dir = Path(args.log_dir or (cfg.settings.get("run_log") or {}).get("dir", "runs"))
+    stamp = run_id = now.strftime("%Y%m%d-%H%M%S")
+    n = 2
+    while (log_dir / run_id).exists():      # a re-run in the same second, for example with --away
+        run_id, n = f"{stamp}-{n}", n + 1
     meta = {"run_id": run_id, "as_at": extract.as_at, "label": args.label, "source": extract.source,
-            "fingerprint": cfg.fingerprint, "placeholder_rules": not args.confirmed_rules}
+            "fingerprint": cfg.fingerprint, "placeholder_rules": not args.confirmed_rules,
+            "last_activity": extract.last_activity}
     context = render.build_context(result, cfg.settings, meta)
     html = render.render_html(context)
     email_cfg = cfg.settings.get("email") or {}
@@ -54,9 +61,10 @@ def _run(args) -> int:
         "subject": subject, "email": email_outcome, "label": args.label,
         "counts": {"jobs": len(jobs), "allocated": len(result["assignments"]),
                    "unallocated": len(result["unallocated"]), "flagged": len(result["held"])},
+        "away_today": [x["name"] for x in result["technicians"]
+                       if x["unavailable_reason"] == "away (reported for today)"],
         "database_writes": 0,
     }
-    log_dir = Path(args.log_dir or (cfg.settings.get("run_log") or {}).get("dir", "runs"))
     folder = runlog.write(log_dir, run_id, jobs, result, html, run_info)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
@@ -114,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--eml", help="also save the email as an unsent draft (.eml) that opens in Outlook")
     r.add_argument("--log-dir", help="run log folder (overrides run_log.dir)")
     r.add_argument("--label", help="banner text, e.g. 'DRY RUN'")
+    r.add_argument("--away", default="", help="technicians away today, comma separated: \"Jeff N, Saud A\"")
     r.add_argument("--force", action="store_true", help="run on a non-scheduled day")
     r.add_argument("--confirmed-rules", action="store_true", help="drop the 'rules are first drafts' footer")
     r.set_defaults(func=_run)

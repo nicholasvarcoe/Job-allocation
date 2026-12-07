@@ -288,3 +288,42 @@ def test_fix_times_lookup_order():
     assert ft.hours({"model": None, "brand": None, "tags": []}) == (1.3, "average")
     with pytest.raises(ConfigError):
         FixTimes({})
+
+
+# ---------------------------------------------------------------- who is away today
+
+def test_away_today_takes_a_technician_out_of_the_run():
+    from allocator.engine import match_techs
+
+    team = techs()
+    away = match_techs("bob", team)
+    assert away == {2: "away (reported for today)"}
+    res = allocate([job(n) for n in range(1, 4)], team, RULES, RUN, away_today=away)
+    assert {a["tech"] for a in res["assignments"]} == {"Ann"} and len(res["unallocated"]) == 1
+    assert [t["unavailable_reason"] for t in res["technicians"]] == [None, "away (reported for today)"]
+
+
+def test_match_techs_needs_one_clear_match():
+    from allocator.engine import match_techs
+
+    team = [Tech(id=17, name="David L"), Tech(id=83, name="David K"), Tech(id=20, name="Scott P")]
+    assert match_techs("David L, 20", team) == {17: "away (reported for today)", 20: "away (reported for today)"}
+    assert match_techs("", team) == {}
+    for bad in ("David", "Nobody"):
+        with pytest.raises(ConfigError):
+            match_techs(bad, team)
+
+
+def test_attendance_flag_from_last_activity():
+    from allocator.render import _attendance
+
+    seen = {1: "2026-12-04 16:10:00", 2: "2026-12-02 09:00:00", 3: None}
+    assert _attendance(1, seen, RUN, set())["check"] is False          # active Friday, run on Monday
+    late = _attendance(2, seen, RUN, set())
+    assert late["check"] and late["note"] == "no activity since Wed 02/12/2026"
+    assert _attendance(3, seen, RUN, set())["check"] and _attendance(9, seen, RUN, set())["check"]
+    assert _attendance(1, None, RUN, set()) == {"last_active": "", "check": False, "note": ""}
+    assert _attendance(2, seen, RUN, {date(2026, 12, 3), date(2026, 12, 4)})["check"] is False   # holidays do not count
+    thursday = {4: "2026-12-03 15:00:00"}
+    assert _attendance(4, thursday, RUN, set())["check"] is True
+    assert _attendance(4, thursday, RUN, set(), ["mon", "tue", "wed", "thu"])["check"] is False   # does not work Fridays

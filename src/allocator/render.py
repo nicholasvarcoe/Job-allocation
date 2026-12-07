@@ -1,11 +1,13 @@
 """Renders the proposal as an HTML email. Inline styles and tables only, so Outlook shows it properly."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from .jobs import holiday_set, to_dt
 
 WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -95,6 +97,30 @@ def _bench_summary(result: dict, capacity_cfg: dict) -> dict | None:
     }
 
 
+def _attendance(tech_id: int, last_activity: dict | None, run_date: date, holidays: set,
+                works: list[str] | None = None) -> dict:
+    """Last day a status change was made under the technician's login, and whether to check they are in.
+
+    'check' = no activity on the technician's last working day before the run (their own working days, less
+    public holidays). The run cannot see today's attendance.
+    """
+    works = works or [d[:3].lower() for d in WEEKDAY[:5]]
+    if last_activity is None:
+        return {"last_active": "", "check": False, "note": ""}
+    seen = to_dt(last_activity.get(tech_id))
+    if not seen:
+        return {"last_active": "None in 14 days", "check": True, "note": "no activity in the last 14 days"}
+    day = seen.date()
+    missed, d = 0, day + timedelta(days=1)
+    while d < run_date:
+        if WEEKDAY[d.weekday()][:3].lower() in works and d not in holidays:
+            missed += 1
+        d += timedelta(days=1)
+    label = f"{WEEKDAY[day.weekday()][:3]} {fmt_date(day)}"
+    return {"last_active": label, "check": missed > 0,
+            "note": f"no activity since {label}" if missed > 0 else ""}
+
+
 def _job_view(entry: dict, fault_chars: int) -> dict:
     j = entry["job"]
     fault = " ".join((j.get("fault") or "").split())
@@ -117,6 +143,8 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     run_date: date = result["run_date"]
     hours_mode = result.get("unit") == "bench_hours"
     num = (lambda x: f"{float(x):.1f}") if hours_mode else fmt_num
+    holidays = holiday_set((cfg_settings.get("business") or {}).get("public_holidays"))
+    last_activity = meta.get("last_activity")
     by_tech: dict[int, list[dict]] = {}
     for a in result["assignments"]:
         by_tech.setdefault(a["tech_id"], []).append(_job_view(a, fault_chars))
@@ -126,7 +154,8 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
             continue
         used = t["carry_over"] + t["assigned_units"]
         pct = round(100 * used / t["daily_capacity"]) if t["daily_capacity"] else 0
-        techs.append({**t, "used": num(used), "pct": min(pct, 100), "pct_label": pct,
+        techs.append({**t, **_attendance(t["id"], last_activity, run_date, holidays, t.get("works")),
+                      "used": num(used), "pct": min(pct, 100), "pct_label": pct,
                       "capacity": num(t["daily_capacity"]), "carry": num(t["carry_over"]),
                       "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
                       "stream_label": ", ".join(t["streams"])})
@@ -150,6 +179,8 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
         "unallocated_no_tech": [u for u in unalloc if u["category"] == "no_eligible_technician"],
         "held_groups": held_groups, "away": away,
         "tat": _tat_summary(result),
+        "has_activity": last_activity is not None,
+        "to_check": [t for t in techs if t["check"]],
         "hours_mode": hours_mode, "bench": _bench_summary(result, cfg_settings.get("capacity") or {}),
         "run_id": meta.get("run_id"), "fingerprint": meta.get("fingerprint"), "source": meta.get("source"),
         "placeholder_rules": meta.get("placeholder_rules", True),
@@ -178,6 +209,9 @@ def render_text(context: dict) -> str:
              *([f"Bench hours: the Queue needs {context['bench']['needed']}; {context['bench']['technicians']} technicians "
                 f"are rostered with {context['bench']['rostered']}; {context['bench']['planned']} planned."]
                if context.get("bench") else []),
+             *(["Check attendance: " + "; ".join(f"{t['name']} ({t['note']})" for t in context["to_check"]) + "."]
+               if context.get("to_check") else []),
+             "Reply with anyone who is away today and the proposal will be re-run without them.",
              "Proposal only. Nothing has been changed in Business Manager.", ""]
     unit = " bench hours" if context.get("hours_mode") else ""
     for t in context["techs"]:

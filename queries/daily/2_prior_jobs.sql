@@ -1,4 +1,4 @@
--- Daily extract 2 of 3. Read only.
+-- Daily extract 2 of 4. Read only.
 -- For jobs now in Queue: earlier jobs in the last 12 months on the same machine
 -- (same serial number and model), with who worked on them. Feeds the rework rule.
 -- LIMIT guards against placeholder serial numbers shared by many jobs.

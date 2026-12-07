@@ -18,6 +18,7 @@ SIGNATURES = {
     "prior": {"QueueJobCNTR", "PriorJobCNTR", "PriorPrimaryTech"},
     "parts": {"JobCNTR", "SaleItemCNTR", "PartCNTR"},
     "carry_over": {"TechCNTR", "CarryOverUnits"},
+    "activity": {"TechCNTR", "LastActivity"},
 }
 
 
@@ -27,6 +28,7 @@ class Extract:
     prior: list[dict[str, Any]] = field(default_factory=list)
     parts: list[dict[str, Any]] = field(default_factory=list)
     carry_over: dict[int, float] = field(default_factory=dict)
+    last_activity: dict[int, Any] | None = None   # employee number -> last status change. None = extract not supplied
     as_at: datetime | None = None
     source: str = ""
 
@@ -34,7 +36,7 @@ class Extract:
 def _identify(headers: list[str]) -> str | None:
     cols = {h for h in headers if h}
     # "parts" and "queue" both carry JobCNTR, so test the most specific signature first.
-    for name in ("prior", "parts", "carry_over", "queue"):
+    for name in ("prior", "parts", "carry_over", "activity", "queue"):
         if SIGNATURES[name] <= cols:
             return name
     return None
@@ -97,12 +99,21 @@ class FileDataSource:
                 carry[int(float(r["TechCNTR"]))] = float(r["CarryOverUnits"])
             except (TypeError, ValueError):
                 continue
+        activity = None
+        if "activity" in tables:
+            activity = {}
+            for r in tables["activity"]:
+                try:
+                    activity[int(float(r["TechCNTR"]))] = r["LastActivity"]
+                except (TypeError, ValueError):
+                    continue
         as_at = datetime.fromtimestamp(self.path.stat().st_mtime, tz=self.tz)
         return Extract(
             queue=tables["queue"],
             prior=tables.get("prior", []),
             parts=tables.get("parts", []),
             carry_over=carry,
+            last_activity=activity,
             as_at=as_at,
             source=f"file:{self.path.name}",
         )

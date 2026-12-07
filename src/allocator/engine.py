@@ -143,6 +143,27 @@ def availability(tech: Tech, run_date: date) -> str | None:
     return None
 
 
+def match_techs(text: str, techs: list[Tech]) -> dict[int, str]:
+    """Turns 'Jeff N, Saud' (names, first names or employee numbers, comma separated) into {id: reason}.
+
+    A first name must point to one enabled technician; otherwise the full roster name is needed.
+    """
+    out = {}
+    pool = [t for t in techs if t.enabled]
+    for raw in (x.strip() for x in (text or "").split(",")):
+        if not raw:
+            continue
+        key = raw.casefold()
+        hits = [t for t in pool if str(t.id) == key or t.name.casefold() == key]
+        if not hits:
+            hits = [t for t in pool if t.name.casefold().split()[0] == key or t.name.casefold().startswith(key + " ")]
+        if len(hits) != 1:
+            names = ", ".join(t.name for t in (hits or pool))
+            raise ConfigError(f"Away list: '{raw}' matches {'more than one' if hits else 'no'} technician. Use one of: {names}")
+        out[hits[0].id] = "away (reported for today)"
+    return out
+
+
 def _rules(doc: dict, section: str) -> list[dict]:
     out = []
     for r in (doc or {}).get(section) or []:
@@ -325,7 +346,7 @@ def validate_rules(doc: dict) -> None:
 
 def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: date,
              carry_over: dict[int, float] | None = None, unit: str = "jobs", effort_model: Any = None,
-             overrun: float = 0.0) -> dict:
+             overrun: float = 0.0, away_today: dict[int, str] | None = None) -> dict:
     """unit: 'jobs' or 'bench_hours'. effort_model: object with hours(job) -> (hours, basis); it sets the effort of
     any job a derive rule has not. overrun: capacity units the last job of the day may run over."""
     validate_rules(rules_doc)
@@ -341,6 +362,8 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
         t.carry_over = float((carry_over or {}).get(t.id, 0))
         t.assigned_units, t.assigned = 0, []
         reason = availability(t, run_date)
+        if not reason and t.id in (away_today or {}):     # reported away for this run only (for example Adam's reply)
+            reason = (away_today or {})[t.id]
         if reason:
             away[t.id] = reason
     available = [t for t in techs if t.id not in away]
@@ -462,6 +485,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             "id": t.id, "name": t.name, "available": t.id not in away, "unavailable_reason": away.get(t.id),
             "daily_capacity": t.daily_capacity, "carry_over": t.carry_over, "assigned_units": t.assigned_units,
             "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
-            "bench_share": t.bench_share, "pace": t.pace,
+            "bench_share": t.bench_share, "pace": t.pace, "works": t.works,
         } for t in techs],
     }

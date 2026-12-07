@@ -48,15 +48,38 @@ STE-style procedure.
 2. Run `queries/daily/1_queue.sql`. Paste the result into sheet 1 of a new workbook.
 3. Run `queries/daily/2_prior_jobs.sql`. Paste the result into sheet 2.
 4. Run `queries/daily/3_parts.sql`. Paste the result into sheet 3.
-5. Keep the column headings in row 1 of each sheet. Sheet names do not matter.
-6. Save the workbook as `data/latest.xlsx`.
-7. Run the command below.
+5. Run `queries/daily/4_last_activity.sql`. Paste the result into sheet 4.
+6. Keep the column headings in row 1 of each sheet. Sheet names do not matter.
+7. Save the workbook as `data/latest.xlsx`.
+8. Run the command below.
 
 ```bash
 allocate run --send
 ```
 
-Only the first query is required. Without the other two, the rework rule uses the parent job link only and the parts rule has no part lines to test.
+Only the first query is required. Without queries 2 and 3, the rework rule uses the parent job link only and the parts rule has no part lines to test. Without query 4, the email has no "Last active" column.
+
+### Who is away
+
+The run happens before anyone logs in, so it cannot see who is in today. It works from three things:
+
+| Source | How it is used |
+|---|---|
+| `leave` and `works` in `technicians.yaml` | Planned leave and regular days off. The technician gets no jobs |
+| Reply to the morning email | Adam replies with who is away. Re-run with `--away` (below) |
+| Last activity (query 4) | The email marks "check" beside anyone with no status change on their last working day. They still get jobs |
+
+STE-style procedure for a re-run.
+
+1. Read the reply to the morning email.
+2. Run the command below with the names of the people who are away.
+3. Send the new proposal.
+
+```bash
+allocate run --away "Jeff N, Saud A" --send
+```
+
+A first name is enough when only one enabled technician has it. The run log records who was left out. A leave feed from Xero can supply the same list later; it is not built.
 
 Useful options:
 
@@ -67,6 +90,7 @@ Useful options:
 | `--out FILE` | Also save the email as an HTML file |
 | `--eml FILE` | Also save the email as an unsent draft. Open the `.eml` file in Outlook to check it or send it by hand |
 | `--label "DRY RUN"` | Put a banner on the email and a tag in the subject |
+| `--away "NAME, NAME"` | Leave these technicians out of this run only |
 | `--send` | Send the email. Without it, nothing is sent |
 | `--force` | Run on a day outside `schedule.weekdays` |
 
@@ -102,6 +126,7 @@ Queue statuses, account labels, brand aliases, capacity unit, email settings, pr
 | `queue.statuses` | Business Manager status numbers that count as Queue, each with a `stream` (`main` or `nespresso`) |
 | `accounts` | Charge-to account numbers and the label to show (De'Longhi 11451, Breville 21827, Nespresso 3075) |
 | `brand_aliases` | Misspelt manufacturer names and the name to use instead |
+| `business.public_holidays` | Dates left out of business-day counts and the attendance check |
 | `capacity.unit` | `bench_hours` (current) loads each technician by bench hours. `jobs` loads by `daily_capacity`, one unit a job |
 | `capacity.paid_hours`, `capacity.target_share` | A full bench day = paid hours x target share (7.6 x 85% = 6.5 hours). Confirmed by Nick 07/12/2026 |
 | `capacity.fix_times` | File with the bench hours a job is expected to use, by model and job class. See "Capacity in bench hours" |
@@ -252,7 +277,7 @@ Open before Phase 2: how Business Manager expects status changes to be written. 
 
 ```
 config/            settings, roster, rules, status reference list
-queries/daily/     the three read-only extracts for each run
+queries/daily/     the four read-only extracts for each run
 queries/discovery/ the read-only queries used to learn the schema and draft the roster
 src/allocator/     conditions, engine, data sources, renderer, mailer, run log, CLI
 tests/             19 tests

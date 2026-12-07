@@ -88,6 +88,7 @@
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-bottom:24px;">
     <tr>
       <th style="{{ th }}">Technician</th><th style="{{ th }}">Queues</th>
+      {% if has_activity %}<th style="{{ th }}">Last active</th>{% endif %}
       {% if hours_mode %}
       <th style="{{ th }}text-align:right;">Jobs</th><th style="{{ th }}text-align:right;">Bench hours planned</th>
       <th style="{{ th }}text-align:right;">Bench hours rostered</th><th style="{{ th }}width:300px;">Share of rostered hours used</th>
@@ -100,6 +101,7 @@
     <tr>
       <td style="{{ td }}"><b>{{ t.name }}</b></td>
       <td style="{{ td }}">{{ t.stream_label }}</td>
+      {% if has_activity %}<td style="{{ td }}white-space:nowrap;{% if t.check %}color:{{ warn }};font-weight:bold;{% endif %}">{{ t.last_active }}{% if t.check %} &middot; check{% endif %}</td>{% endif %}
       {% if hours_mode %}
       <td style="{{ td }}text-align:right;">{{ t.job_list|length }}</td>
       <td style="{{ td }}text-align:right;">{{ t.used }}</td>
@@ -122,6 +124,13 @@
     </tr>
     {% endfor %}
   </table>
+
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:-12px 0 24px 0;"><tr><td style="border:1px solid {{ line }};border-left:4px solid {{ warn if to_check else line }};padding:8px 12px;font-size:13px;">
+    <b>Who is in today.</b> This proposal assumes all {{ techs|length }} technicians above are in.
+    {% if to_check %}Check {{ to_check|length }}: {% for t in to_check %}{{ t.name }} ({{ t.note }}){{ "; " if not loop.last else "." }}{% endfor %}{% endif %}
+    {% if away %}Already left out: {% for t in away %}{{ t.name }} ({{ t.unavailable_reason }}){{ "; " if not loop.last else "." }}{% endfor %}{% endif %}
+    <b>Reply with the names of anyone who is away and the proposal will be re-run without them.</b>
+  </td></tr></table>
 
   <div style="font-size:18px;font-weight:bold;border-bottom:2px solid {{ accent }};padding-bottom:4px;margin:0 0 12px 0;">Proposed allocation</div>
   {% for t in techs if t.job_list %}

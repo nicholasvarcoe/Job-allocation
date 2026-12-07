@@ -52,6 +52,7 @@ Capacity is counted in bench hours from 07/12/2026 (Nick). A full bench day is 6
 | 10c | `bench_share`: 0.5 for David L and Bailey F (Nick). DRAFTS from data: Brian Z 0.4, Khan Q and Saud A 0.6 (stock jobs), Kyle B 0.5 (learning). Jesse J is held near his old job count because he started no Queue jobs. Glenn L is full-time bench (Nick); his pace comes from the David K login, which recorded his bench work until 18/11/2026. Jasper N, Anita S and David K have left and are switched off (Nick, 07/12/2026) | Each draft changes how many jobs that person gets. Nick or Adam to confirm |
 | 10d | Patrick H and Scott P log more than the 85% target now. Their bench hours are kept at the current level (7.2 and 6.6) | The target would otherwise cut the busiest benches |
 | 10e | Saud A does not work Fridays (no activity on any Friday in the period) | Confirm |
+| 10f | Attendance: everyone enabled is assumed in unless on `leave`, on a day off, or named with `--away`. The email marks "check" beside anyone with no activity on their last working day, and asks Adam to reply with who is away | A reply is applied by a manual re-run for now. Reading the reply automatically, and a Xero leave feed, are not built |
 | 11 | Carry-over is zero | Correct until technician queue statuses exist in Phase 2 |
 | 12 | The proposal is for the run date, built from whatever is in Queue at 6:00am | Jobs checked in later that day wait for the next run |
 

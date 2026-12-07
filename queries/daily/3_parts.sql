@@ -1,4 +1,4 @@
--- Daily extract 3 of 3. Read only.
+-- Daily extract 3 of 4. Read only.
 -- Part lines on jobs now in Queue, with stock on hand and purchase order state.
 -- Tests which fields signal parts availability.
 SELECT
