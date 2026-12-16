@@ -268,7 +268,8 @@ def _turnaround(rule: dict, job: dict) -> dict | None:
         status = "at_risk" if left <= float(rule.get("at_risk_days_left", 1)) else "on_track"
         label = f"{plural(left)} left of {target:g}"
     return {"rule": rule["id"], "target_days": target, "days_used": used, "days_left": left,
-            "day_count": "business" if business else "calendar", "status": status, "label": label, "points": pts}
+            "day_count": "business" if business else "calendar", "status": status, "label": label, "points": pts,
+            "scope": rule.get("scope", "Warranty")}
 
 
 # ---------------------------------------------------------------- technician-level rule types
@@ -312,7 +313,15 @@ def _pin_continuity(rule, job):
     return None, ""
 
 
-PIN_TYPES = {"preallocated": _pin_preallocated, "continuity": _pin_continuity}
+def _pin_carried_over(rule, job):
+    tid = job.get("carried_tech_id")
+    if not tid:
+        return None, ""
+    since = _as_date(job.get("carried_since"))
+    return tid, f"carried over: allocated {since:%d/%m} and still in Queue" if since else "carried over, still in Queue"
+
+
+PIN_TYPES = {"preallocated": _pin_preallocated, "continuity": _pin_continuity, "carried_over": _pin_carried_over}
 
 
 def _score_brand_level(rule, job, tech, techs):

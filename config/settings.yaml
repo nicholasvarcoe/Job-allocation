@@ -71,3 +71,5 @@ email:
 
 run_log:
   dir: runs
+  carry_over_max_days: 4  # Adam 16/12/2026: jobs allocated by the latest earlier run (no older than this many
+                          # calendar days) and still in Queue go first to the same technician. Friday to Monday is 3.

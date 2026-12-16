@@ -137,7 +137,9 @@ priority:
   - id: priority.urgent
     area: priority
     enabled: true
-    when: {is_urgent: true}
+    # Adam 16/12/2026 (Q52): Square Trade jobs arrive marked urgent (279 of 281), but they must not rank ahead of
+    # manufacturer warranty. The urgent flag is ignored on extended warranty jobs; they rank by days in Queue.
+    when: {is_urgent: true, not: {tags: {has: extended_warranty}}}
     points: 50
     note: Marked urgent in Business Manager
 
@@ -148,8 +150,19 @@ priority:
     points: 30
     note: Repeat repair
 
+  # Adam 16/12/2026: a job allocated on an earlier morning and still in Queue comes first on the next day's list,
+  # clearly marked. Points are a PLACEHOLDER, set above urgent (50). The pin rule continuity.carried_over keeps it
+  # with the same technician.
+  - id: priority.carried_over
+    area: priority
+    enabled: true
+    when: {carried_over: true}
+    points: 60
+    note: Carried over from an earlier proposal
+
   # Warranty turnaround (TAT). Target CONFIRMED by Nick 07/12/2026: 5 business days from the machine
-  # arriving to the repair being completed. Points are PLACEHOLDERS for Adam.
+  # arriving to the repair being completed. Adam 16/12/2026 (Q49): the target applies to De'Longhi and Nespresso
+  # only. Breville warranty jobs rank by days in Queue, like other jobs. Points are PLACEHOLDERS for Adam.
   # Points rise in a straight line from base_points on the day of arrival to max_points at the target,
   # and stay at max_points once overdue. With 10 and 45: day 0 = 10, 1 = 17, 2 = 24, 3 = 31, 4 = 38, 5+ = 45.
   # max_points sits just under priority.urgent (50), so an overdue warranty job ranks below an urgent job.
@@ -157,7 +170,8 @@ priority:
     area: priority
     enabled: true
     type: turnaround
-    when: {tags: {has: warranty}}
+    when: {tags: {has: warranty}, account: {in: ["De'Longhi", Nespresso]}}
+    scope: De'Longhi and Nespresso warranty   # names the turnaround line in the email
     target_days: 5
     targets_by_account: {}    # optional override per account, for example {Nespresso: 3}
     day_count: business       # business (Mon to Fri, less public holidays in settings.yaml) | calendar
@@ -166,12 +180,12 @@ priority:
     max_points: 45
     note: Warranty turnaround
 
-  # Non-warranty jobs: points for days on hand. Warranty jobs get their points from the turnaround rule above.
+  # Every job not on the turnaround target: points for days on hand (Adam 16/12/2026, Q51: oldest first).
   - id: priority.age_in_queue
     area: priority
     enabled: true
     type: per_unit
-    when: {not: {tags: {has: warranty}}}
+    when: {not: {tags: {has: warranty}, account: {in: ["De'Longhi", Nespresso]}}}
     field: age_days
     points_per_unit: 3
     max_points: 30
@@ -222,7 +236,19 @@ pin:
     ignore_eligibility: true    # someone chose this technician in Business Manager on purpose
     overflow_units: 0
 
+  # Adam 16/12/2026: a job allocated on an earlier morning and still in Queue goes back to the same technician.
+  # Read from the previous run log (proposal.json). Phase 1 writes nothing to Business Manager, so this follows the
+  # proposal, not what was done by hand. A technician set on the job in Business Manager (the rule above) wins.
+  - id: continuity.carried_over
+    area: continuity
+    enabled: true
+    type: carried_over
+    ignore_eligibility: true    # the same technician had the job yesterday
+    overflow_units: 0
+
   # PLACEHOLDER. A job counts as rework when the same machine was completed within max_days_since.
+  # Adam 16/12/2026: Q54 "No" (do not send a returned machine to the last technician), but Q55 (90 days) and Q56
+  # (someone else the same day if away or full) "Yes". Kept on until Nick confirms which reading is meant.
   - id: continuity.rework
     area: continuity
     enabled: true

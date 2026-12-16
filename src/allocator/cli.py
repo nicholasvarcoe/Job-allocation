@@ -28,11 +28,17 @@ def _run(args) -> int:
     extract = make_source(cfg.settings.get("data_source", {}), cfg.timezone, args.data).load()
     jobs = build_jobs(extract, cfg.settings, run_date)
     techs = cfg.techs()
+    run_log_cfg = cfg.settings.get("run_log") or {}
+    log_dir = Path(args.log_dir or run_log_cfg.get("dir", "runs"))
+    previous_run, carried = None, 0
+    if args.previous != "none":
+        previous_run, previous = runlog.previous_allocations(
+            log_dir, run_date, args.previous, int(run_log_cfg.get("carry_over_max_days", 4)))
+        carried = runlog.mark_carried(jobs, previous)
     result = allocate(jobs, techs, cfg.rules, run_date, extract.carry_over, unit=cfg.unit,
                       effort_model=cfg.effort_model(), overrun=float(cfg.capacity.get("overrun", 0)),
                       away_today=match_techs(args.away, techs))
 
-    log_dir = Path(args.log_dir or (cfg.settings.get("run_log") or {}).get("dir", "runs"))
     stamp = run_id = now.strftime("%Y%m%d-%H%M%S")
     n = 2
     while (log_dir / run_id).exists():      # a re-run in the same second, for example with --away
@@ -63,6 +69,7 @@ def _run(args) -> int:
                    "unallocated": len(result["unallocated"]), "flagged": len(result["held"])},
         "away_today": [x["name"] for x in result["technicians"]
                        if x["unavailable_reason"] == "reported away today"],
+        "previous_run": previous_run["run_id"] if previous_run else None, "carried_over": carried,
         "database_writes": 0,
     }
     folder = runlog.write(log_dir, run_id, jobs, result, html, run_info)
@@ -79,6 +86,9 @@ def _run(args) -> int:
 
     c = run_info["counts"]
     print(f"{subject}\n  jobs {c['jobs']}: allocated {c['allocated']}, unallocated {c['unallocated']}, flagged {c['flagged']}")
+    if previous_run:
+        print(f"  carried over: {carried} job(s) still in Queue from run {previous_run['run_id']} "
+              f"({str(previous_run['run_date'])[:10]})")
     print(f"  email: {email_outcome}\n  log:   {folder}" + (f"\n  html:  {args.out}" if args.out else "")
           + (f"\n  draft: {args.eml}" if args.eml else ""))
     return 1 if email_outcome.startswith("send failed") else 0
@@ -127,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--log-dir", help="run log folder (overrides run_log.dir)")
     r.add_argument("--label", help="banner text, e.g. 'DRY RUN'")
     r.add_argument("--away", default="", help="technicians away today, comma separated: \"Jeff N, Saud A\"")
+    r.add_argument("--previous", help="run id to carry jobs over from (default: the latest earlier run "
+                                      "within run_log.carry_over_max_days), or 'none' to switch carry-over off")
     r.add_argument("--force", action="store_true", help="run on a non-scheduled day")
     r.add_argument("--confirmed-rules", action="store_true", help="drop the 'rules are first drafts' footer")
     r.set_defaults(func=_run)

@@ -478,3 +478,56 @@ def test_also_sites_and_dual_boiler_only_exclusion():
     assert not no_oracle["assignments"]
     assert [t["site"] for t in result["technicians"]] == ["main", "main"]
     assert result["technicians"][0]["also_sites"] == ["nespresso"]
+
+
+def test_carried_over_jobs_go_first_to_the_same_technician(tmp_path):
+    from datetime import timedelta
+
+    from allocator import render, runlog
+
+    rules = {**RULES,
+             "priority": RULES["priority"] + [{"id": "p.carried", "area": "priority", "when": {"carried_over": True},
+                                               "points": 60}],
+             "pin": [RULES["pin"][0], {"id": "c.carried", "area": "continuity", "type": "carried_over",
+                                       "ignore_eligibility": True}, RULES["pin"][1]]}
+    # Monday: Ann (capacity 2) gets two jobs, Bob gets two.
+    monday = allocate([job(800001), job(800002), job(800003), job(800004)], techs(), rules, RUN, {})
+    ann_monday = sorted(a["job"]["job_id"] for a in monday["assignments"] if a["tech_id"] == 1)
+    runlog.write(tmp_path, "mon", [], monday, "", {"run_id": "mon", "run_date": RUN})
+    # Tuesday: Ann's two jobs are still in Queue, with two urgent new jobs Ann could also take.
+    tuesday_date = RUN + timedelta(days=1)
+    info, previous = runlog.previous_allocations(tmp_path, tuesday_date)
+    assert info["run_id"] == "mon" and len(previous) == 4
+    jobs = [job(n) for n in ann_monday] + [job(800010, is_urgent=True), job(800011, is_urgent=True)]
+    assert runlog.mark_carried(jobs, previous) == 2
+    tuesday = allocate(jobs, techs(), rules, tuesday_date, {})
+    placed = by_job(tuesday)
+    for n in ann_monday:                                   # back to Ann, ahead of the urgent jobs
+        assert placed[n]["tech_id"] == 1
+        assert "Carried over: allocated 07/12" in render._why(placed[n]["applied"])
+    assert placed[800010]["tech_id"] == placed[800011]["tech_id"] == 2
+    plain = render.render_plain(render.build_context(tuesday, {}, {"as_at": datetime(2026, 12, 8, 6)}))
+    assert plain.count("CARRIED OVER from 07/12/2026") == 2
+    # Wednesday: still not done. The first date is kept, not Tuesday's.
+    runlog.write(tmp_path, "tue", [], tuesday, "", {"run_id": "tue", "run_date": tuesday_date})
+    _, previous = runlog.previous_allocations(tmp_path, tuesday_date + timedelta(days=1))
+    assert previous[str(ann_monday[0])]["carried_since"] == "2026-12-07"
+    # Too old: a run more than max_days earlier is not used.
+    assert runlog.previous_allocations(tmp_path, RUN + timedelta(days=9)) == (None, {})
+
+
+def test_square_trade_urgent_flag_does_not_outrank_manufacturer_warranty():
+    rules = {**RULES, "priority": [
+        {"id": "p.urgent", "area": "priority", "when": {"is_urgent": True, "not": {"tags": {"has": "extended_warranty"}}},
+         "points": 50},
+        {"id": "p.tat", "area": "priority", "type": "turnaround", "target_days": 5, "base_points": 10, "max_points": 45,
+         "when": {"tags": {"has": "warranty"}, "account": {"in": ["De'Longhi", "Nespresso"]}}},
+        {"id": "p.age", "area": "priority", "type": "per_unit", "field": "age_days", "points_per_unit": 3,
+         "max_points": 30, "when": {"not": {"tags": {"has": "warranty"}, "account": {"in": ["De'Longhi", "Nespresso"]}}}}]}
+    st = job(1, is_urgent=True, tags=["extended_warranty"], account="Square Trade", age_days=2)
+    dl = job(2, tags=["warranty"], account="De'Longhi", business_days=1)
+    bv = job(3, tags=["warranty"], account="Breville", business_days=1, age_days=1)
+    result = allocate([st, dl, bv], techs(), rules, RUN, {})
+    pri = {a["job"]["job_number"]: a["job"]["priority"] for a in result["assignments"]}
+    assert pri[2] > pri[1] > pri[3]          # De'Longhi on the target, then by age; Square Trade urgent ignored
+    assert "tat" not in bv or not bv.get("tat")

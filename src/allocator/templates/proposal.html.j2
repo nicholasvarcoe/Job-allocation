@@ -4,7 +4,7 @@
 {% macro job_rows(jobs, mode) %}
   {% for j in jobs %}
   <tr>
-    <td style="{{ td }}"><b>{{ j.number }}</b>{% if j.urgent %}<br><span style="font-size:11px;font-weight:bold;color:{{ warn }};">URGENT</span>{% endif %}{% if j.tat %}<br><span style="font-size:11px;font-weight:bold;color:{{ "#a12622" if j.tat_status == "overdue" else warn }};white-space:nowrap;">{{ j.tat }}</span>{% endif %}</td>
+    <td style="{{ td }}"><b>{{ j.number }}</b>{% if j.carried %}<br><span style="font-size:11px;font-weight:bold;color:{{ accent }};">{{ j.carried }}</span>{% endif %}{% if j.urgent %}<br><span style="font-size:11px;font-weight:bold;color:{{ warn }};">URGENT</span>{% endif %}{% if j.tat %}<br><span style="font-size:11px;font-weight:bold;color:{{ "#a12622" if j.tat_status == "overdue" else warn }};white-space:nowrap;">{{ j.tat }}</span>{% endif %}</td>
     <td style="{{ td }}">{{ j.brand }}{% if j.model %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.model }}</span>{% endif %}{% if j.hours %}<br><span style="color:{{ muted }};font-size:12px;white-space:nowrap;">{{ j.hours }} bench h</span>{% endif %}</td>
     <td style="{{ td }}">{{ j.queue }}{% if j.account %}<br><span style="color:{{ muted }};font-size:12px;">{{ j.account }}</span>{% endif %}</td>
     {% if mode == "held" %}
@@ -62,8 +62,8 @@
 
   {% if tat %}
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:20px;"><tr><td style="border:1px solid {{ line }};border-left:4px solid {{ warn if tat.pressing else line }};padding:8px 12px;font-size:13px;">
-    <b>Warranty turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
-    {{ tat.jobs }} warranty job{{ "" if tat.jobs == 1 else "s" }} to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
+    <b>{{ tat.scope }} turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
+    {{ tat.jobs }} job{{ "" if tat.jobs == 1 else "s" }} on the target to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
     {% if tat.pressing %}{{ tat.pressing_allocated }} of those {{ tat.pressing }} {{ "is" if tat.pressing_allocated == 1 else "are" }} allocated today.{% endif %}
   </td></tr></table>
   {% endif %}
@@ -103,7 +103,7 @@
     </tr>
     {% for t in techs %}
     <tr>
-      <td style="{{ td }}"><b>{{ t.name }}</b>{% if t.from_queue %}<br><span style="color:{{ muted }};font-size:12px;">works from the Queue</span>{% endif %}</td>
+      <td style="{{ td }}"><b>{{ t.name }}</b>{% if t.carried_count %}<br><span style="color:{{ accent }};font-size:12px;">{{ t.carried_count }} carried over</span>{% endif %}{% if t.from_queue %}<br><span style="color:{{ muted }};font-size:12px;">works from the Queue</span>{% endif %}</td>
       <td style="{{ td }}">{{ t.site_label }}</td>
       {% if has_activity %}<td style="{{ td }}white-space:nowrap;{% if t.check %}color:{{ warn }};font-weight:bold;{% endif %}">{{ t.last_active }}{% if t.check %} &middot; check{% endif %}</td>{% endif %}
       {% if hours_mode %}

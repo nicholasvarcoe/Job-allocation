@@ -12,6 +12,17 @@ from .jobs import holiday_set, to_dt
 WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
+def _as_date(value: Any) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
 def fmt_date(value: date | datetime | None) -> str:
     return value.strftime("%d/%m/%Y") if value else ""
 
@@ -74,6 +85,7 @@ def _tat_summary(result: dict) -> dict | None:
         "pressing": len(pressing), "pressing_allocated": sum(1 for _, placed in pressing if placed),
         "target": " or ".join(f"{x:g}" for x in targets),
         "unit": "business days" if rows[0][0]["day_count"] == "business" else "days",
+        "scope": rows[0][0].get("scope", "Warranty"),
     }
 
 
@@ -169,7 +181,8 @@ def _job_view(entry: dict, fault_chars: int) -> dict:
         "age": j.get("age_days"), "entered": fmt_date(j.get("queue_entered")),
         "priority": fmt_num(j.get("priority", 0)), "priority_notes": _priority_notes(entry["applied"]),
         "fault": fault[:fault_chars] + ("..." if len(fault) > fault_chars else ""),
-        "tags": j.get("tags") or [], "urgent": j.get("is_urgent"),
+        "tags": j.get("tags") or [], "urgent": j.get("is_urgent") and "extended_warranty" not in (j.get("tags") or []),
+        "carried": f"CARRIED OVER from {fmt_date(_as_date(j['carried_since']))}" if j.get("carried_since") else "",
         "tat": _tat_marker(j.get("tat")), "tat_status": (j.get("tat") or {}).get("status"),
         "why": _why(entry["applied"]) if "tech" in entry else "", "reason": entry.get("reason", ""),
         "rules": ", ".join(dict.fromkeys(a["rule"] for a in entry["applied"])),
@@ -194,6 +207,8 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     for u in result["unallocated"]:
         if u["category"] == "left_for_queue_worker":
             left_by_tech.setdefault(u["left_for_id"], []).append(_job_view(u, fault_chars))
+    carried = [a for a in result["assignments"] if a["job"].get("carried_since")]
+    carried_out = [u for u in result["unallocated"] if u["job"].get("carried_since")]
     techs = []
     for t in result["technicians"]:
         if not t["available"]:
@@ -205,6 +220,7 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
                       "capacity": num(t["daily_capacity"]), "carry": num(t["carry_over"]),
                       "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
                       "queue_list": left_by_tech.get(t["id"], []),
+                      "carried_count": sum(1 for a in carried if a["tech_id"] == t["id"]),
                       "job_count": len(by_tech.get(t["id"], [])) + len(left_by_tech.get(t["id"], [])),
                       "stream_label": ", ".join(t["streams"]), "site_label": " and ".join(site_name(s) for s in [t.get("site"), *(t.get("also_sites") or [])])})
     techs.sort(key=lambda t: (t.get("site", "main"), -t["job_count"], t["name"]))
@@ -212,6 +228,9 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
     left = sum(len(t["queue_list"]) for t in queue_workers)
     tiles = [(total_jobs(result), "Jobs in Queue", "Queue and Nes-Queue"),
              (len(result["assignments"]), "Allocated", f"to {sum(1 for t in techs if t['job_list'])} technicians")]
+    if carried or carried_out:
+        tiles.append((len(carried) + len(carried_out), "Carried over",
+                      f"allocated earlier, still in Queue; {len(carried)} allocated again today"))
     if queue_workers:
         tiles.append((left, "Left for " + " and ".join(t["name"] for t in queue_workers), "works from the Queue"))
     unalloc = [_job_view(u, fault_chars) | {"category": u["category"]} for u in result["unallocated"]]
@@ -238,6 +257,7 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
         "unallocated_no_tech": [u for u in unalloc if u["category"] == "no_eligible_technician"],
         "held_groups": held_groups, "away": away,
         "tat": _tat_summary(result),
+        "carried": len(carried), "carried_out": len(carried_out),
         "has_activity": last_activity is not None,
         "to_check": [t for t in techs if t["check"]],
         "hours_mode": hours_mode, "bench": _bench_summary(result, cfg_settings.get("capacity") or {}),
@@ -274,7 +294,9 @@ def render_text(context: dict) -> str:
              f"{context['allocated']} of {context['total']} jobs allocated to {context['active_techs']} technicians.",
              f"Not allocated: {context['capacity_full']} over capacity, {context['no_tech']} with no qualified technician.",
              f"Flagged for review: {context['held']}.",
-             *([f"Warranty turnaround: {context['tat']['pressing']} job(s) at or near the target, "
+             *([f"Carried over from an earlier proposal: {context['carried'] + context['carried_out']} job(s), "
+                f"{context['carried']} allocated again today."] if context['carried'] + context['carried_out'] else []),
+             *([f"{context['tat']['scope']} turnaround: {context['tat']['pressing']} job(s) at or near the target, "
                 f"{context['tat']['pressing_allocated']} allocated today."] if context.get("tat") else []), "",
              *([f"Bench hours: the Queue needs {context['bench']['needed']}; {context['bench']['technicians']} technicians "
                 f"are rostered with {context['bench']['rostered']}; {context['bench']['planned']} planned."]

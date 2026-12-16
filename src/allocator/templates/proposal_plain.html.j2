@@ -1,7 +1,7 @@
 {# Plain layout for mail systems that strip styling (for example the Outlook connector).
    Only these tags, and no attributes: p, br, b, ul, li, h1-h3, hr. Same content as proposal.html.j2. #}
 {% macro job_line(j, mode) %}
-<li><b>{{ j.number }}</b>{% if j.urgent %} <b>URGENT</b>{% endif %}{% if j.tat %} <b>{{ j.tat }}</b>{% endif %} | {{ j.brand }}{% if j.model %} {{ j.model }}{% endif %}{% if j.hours %} | {{ j.hours }} bench h{% endif %} | {{ j.queue }}{% if j.account %}, {{ j.account }}{% endif %}
+<li><b>{{ j.number }}</b>{% if j.carried %} <b>{{ j.carried }}</b>{% endif %}{% if j.urgent %} <b>URGENT</b>{% endif %}{% if j.tat %} <b>{{ j.tat }}</b>{% endif %} | {{ j.brand }}{% if j.model %} {{ j.model }}{% endif %}{% if j.hours %} | {{ j.hours }} bench h{% endif %} | {{ j.queue }}{% if j.account %}, {{ j.account }}{% endif %}
 {% if mode == "held" %} | in Queue since {{ j.entered }}{% else %}{% if j.age is not none %} | {{ j.age }} day{{ "" if j.age == 1 else "s" }} in Queue{% endif %} | priority {{ j.priority }}{% if j.priority_notes %} ({{ j.priority_notes }}){% endif %}{% endif %}
 {% if j.fault %}<br>Fault: {{ j.fault }}{% endif %}
 {% if mode == "assigned" and j.why %}<br>Why this technician: {{ j.why }}{% endif %}
@@ -17,8 +17,8 @@
 {% endfor %}
 </ul>
 {% if tat %}
-<p><b>Warranty turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
-{{ tat.jobs }} warranty job{{ "" if tat.jobs == 1 else "s" }} to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
+<p><b>{{ tat.scope }} turnaround ({{ tat.target }} {{ tat.unit }}, arrival to repair completed).</b>
+{{ tat.jobs }} job{{ "" if tat.jobs == 1 else "s" }} on the target to allocate: {{ tat.overdue }} overdue, {{ tat.due }} due today, {{ tat.at_risk }} with one day or less left.
 {% if tat.pressing %}{{ tat.pressing_allocated }} of those {{ tat.pressing }} {{ "is" if tat.pressing_allocated == 1 else "are" }} allocated today.{% endif %}</p>
 {% endif %}
 {% if bench %}
@@ -42,7 +42,7 @@
 <h2>Load by technician</h2>
 <ul>
 {% for t in techs %}
-<li><b>{{ t.name }}</b> ({{ t.site_label }}): {{ t.job_count }} job{{ "" if t.job_count == 1 else "s" }}, {% if hours_mode %}{{ t.used }} of {{ t.capacity }} bench hours ({{ t.pct_label }}%){% else %}{{ t.carry }} carried over, {{ t.new }} new, capacity {{ t.capacity }} ({{ t.pct_label }}%){% endif %}{% if t.from_queue %}, works from the Queue{% endif %}{% if has_activity %}. Last active {{ t.last_active }}{% if t.check %} <b>(check)</b>{% endif %}{% endif %}</li>
+<li><b>{{ t.name }}</b> ({{ t.site_label }}): {{ t.job_count }} job{{ "" if t.job_count == 1 else "s" }}, {% if hours_mode %}{{ t.used }} of {{ t.capacity }} bench hours ({{ t.pct_label }}%){% else %}{{ t.carry }} carried over, {{ t.new }} new, capacity {{ t.capacity }} ({{ t.pct_label }}%){% endif %}{% if t.carried_count %}, {{ t.carried_count }} carried over{% endif %}{% if t.from_queue %}, works from the Queue{% endif %}{% if has_activity %}. Last active {{ t.last_active }}{% if t.check %} <b>(check)</b>{% endif %}{% endif %}</li>
 {% endfor %}
 </ul>
 <p><b>Who is in today.</b> This proposal assumes all {{ techs|length }} technicians above are in.
