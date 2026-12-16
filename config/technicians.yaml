@@ -12,6 +12,7 @@
 #   multiplied by it. Set to 1.00 where there are under 30 jobs or the bench log is not reliable.
 #   Bench work is credited to the technician assigned to the job, not the login that set the status.
 # families: machine families the person started 5 or more of in the last 5 weeks (printed by analysis/fix_times.py;
+#   refreshed 17/12/2026 from 16/11 to 16/12/2026;
 #   window and threshold in settings.yaml, machine_family). They get those machines first; others still can when they are full.
 #   pace is measured against the same families, so it compares like with like.
 # bench_hours: optional. This person's bench hours a day for Queue jobs, used in place of the formula.
@@ -27,7 +28,7 @@ technicians:
     enabled: true
     streams: [main]
     brands: {DeLonghi: 3, Breville: 2, Sunbeam: 1}
-    families: [BES870, BES880, BES878, BES881, ECAM320, ECAM290, ECAM220, BES876, ECAM610, ECAM450, EXAM440, ECAM12, ECAM350, ECAM22, BES500]
+    families: [BES870, ECAM290, BES880, BES881, BES878, ECAM220, ECAM320, ECAM610, BES876, ECAM450, EXAM440, ECAM22, ECAM350, ECAM12]
     daily_capacity: 12
     bench_share: 1.0  # full-time bench
     pace: 0.70        # 272 jobs
@@ -62,7 +63,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1, Fellow: 1}   # Fellow: Adam, 16/12/2026, Brian is the only one
-    families: [EN267, BVE850, BNE500, EN510, EN640]
+    families: [BNE900, EN267, BVE850, BNE500, BNE800, EN510, EN640]
     daily_capacity: 4
     bench_share: 0.775  # Adam, 16/12/2026: 75 to 80% of his day on the bench. Midpoint used
     pace: 0.55        # 56 jobs
@@ -77,7 +78,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {DeLonghi: 3, Breville: 3}
-    families: [EN510, EN640, BVE850, EN267, EN167]
+    families: [EN510, EN640, EN267, EN167, BVE850]
     daily_capacity: 4
     bench_share: 1.0  # full-time bench
     pace: 1.00        # 94 jobs
@@ -91,7 +92,7 @@ technicians:
     enabled: true
     streams: [main]
     brands: {Breville: 3}
-    families: [BES980, BES870, BES990, BES878]
+    families: [BES870, BES980, BES990, BES880, BES878, BES920]
     daily_capacity: 4
     bench_share: 1.0  # full-time bench
     pace: 1.20        # 63 jobs
@@ -123,7 +124,7 @@ technicians:
     bench_note: "Later day, logs bench status differently, prepares stock for sale (Nick, 07/12/2026). Bench time under-recorded."
     streams: [main]
     brands: {DeLonghi: 3}
-    families: [ECAM290, EC9355, ECAM450, ECAM370, EC885, ECAM610, ESAM6600]
+    families: [ECAM290, ECAM45, ECAM610, EC885, ECAM450]
     daily_capacity: 4
     bench_share: 0.5  # Nick, 07/12/2026, and Adam, 16/12/2026: 50% Queue, 50% other work
     pace: 1.00        # bench log not reliable, so team pace
@@ -137,7 +138,7 @@ technicians:
     enabled: true
     streams: [main]
     brands: {DeLonghi: 3}
-    families: [EC9155, EC9555, EC9355, EC9335]
+    families: [EC9155, EC9355, EC9335, EC9555, EC9885]
     daily_capacity: 4
     bench_share: 0.875  # Adam, 16/12/2026: 85 to 90% of his day on Queue jobs. Midpoint used
     pace: 1.40        # 49 jobs
@@ -154,7 +155,7 @@ technicians:
     bench_note: "Similar to David L: logs bench status differently, prepares stock for sale (Nick, 07/12/2026). Bench time under-recorded."
     streams: [main]
     brands: {Breville: 3}
-    families: [BES870, BES500]
+    families: [BES870, BES500, BES878]
     daily_capacity: 3
     bench_share: 0.7  # Adam, 16/12/2026: about 70% of his day on Queue jobs (was 50%)
     pace: 1.00        # bench log not reliable, so team pace
@@ -180,7 +181,7 @@ technicians:
     also_sites: [nespresso]   # Adam, 16/12/2026: works at both sites
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Saeco: 1, Nespresso: 1}   # Saeco: Adam, 16/12/2026, Khan only. Nespresso added for factory work
-    families: [BVE850, BES980, ENV90]
+    families: [ENV90, BVE850, EN85, ENV300]
     daily_capacity: 3
     bench_share: 0.6  # Adam, 16/12/2026: varies week to week. Used only to size his list of jobs left in Queue
     pace: 1.05        # 44 jobs
@@ -209,7 +210,7 @@ technicians:
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
     brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
-    families: [BVE850, ENV300, BNE800, BNE500]
+    families: [BVE850, BNE800, BNE500, ENV300]
     daily_capacity: 2
     bench_share: 1.0  # full-time bench
     pace: 1.40        # 73 jobs
@@ -332,7 +333,7 @@ technicians:
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes:
-      - {tags: {has: oracle_dual_boiler}, not: {family: BES920}}   # Adam, 16/12/2026: Dual Boiler (BES920) only, no Oracles
+      - {not: {family: {in: [BES920, BEP920]}}}   # Adam 16/12/2026 "only BES920"; history 16/11-16/12: 17 BES920, 1 BEP920, nothing else
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
     # history: 24 jobs. Breville 23, (no brand) 1. Streams: main 24, nespresso 0, field 0.
   - id: 16
