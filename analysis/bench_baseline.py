@@ -542,7 +542,7 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
               ("  De'Longhi account", lambda f: f["account"] == "De'Longhi"),
               ("  Breville account", lambda f: f["account"] == "Breville"),
               ("  Nespresso account", lambda f: f["account"] == "Nespresso"),
-              *([("Extended warranty, fixed fee", lambda f: f["account"] in ext)] if ext else []),
+              *([("Extended warranty", lambda f: f["account"] in ext)] if ext else []),
               *[(f"  {name}", lambda f, name=name: f["account"] == name) for name in ext],
               ("Other customers, quote needed", lambda f: f["account"] == "Other" and f["quoted"]),
               ("Other customers, no quote", lambda f: f["account"] == "Other" and not f["quoted"])]
@@ -576,16 +576,16 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         nr += 1
     ta.freeze_panes = "B5"
 
-    # ---------------- Extended warranty (fixed price per job)
+    # ---------------- Extended warranty
     ext_rows = None
     ev = [x for x in a["visits"] if x["account"] in ext]
     if ev:
         xw = wb.create_sheet("ExtendedWarranty")
         xw["A1"] = "Extended warranty jobs: bench hours per job"
         xw["A1"].font = F_TITLE
-        note(xw, 2, f"{period}. Third-party extended warranty work, paid at a fixed fee per job (Nick, 07/12/2026): the fee is the same "
-                    "however long the job takes, so bench hours per job set the return on each one. Square Trade and Lumley are fixed "
-                    "with no quote step. Brightside claims, raised by Harvey Norman stores, are assessed and then approved before "
+        note(xw, 2, f"{period}. Third-party extended warranty work (Nick, 07/12/2026). Square Trade pays a fixed fee per job, so "
+                    "bench hours per job set the return on each one; the other providers now vary in price (Adam, 16/12/2026). "
+                    "Square Trade and Lumley have no quote step. Brightside claims, raised by Harvey Norman stores, are assessed and then approved before "
                     "repair. Bench hours are formulas over "
                     "the BenchVisits sheet. Job counts are distinct jobs with a bench visit in the period and are not formulas.", span=8)
         header(xw, 4, ["Account", "Jobs on a bench", "Bench hours", "Bench hours per job"], [34, 16, 14, 14, 16, 18])
@@ -738,10 +738,10 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         ]
     if ext_rows:
         rows += [
-            ("Extended warranty (fixed fee): jobs on a bench in the period", f"=ExtendedWarranty!B{ext_rows}", "0",
+            ("Extended warranty: jobs on a bench in the period", f"=ExtendedWarranty!B{ext_rows}", "0",
              f"Jobs charged to {', '.join(ext)} with a bench visit in the period. See the ExtendedWarranty sheet."),
-            ("Extended warranty (fixed fee): bench hours per job", f"=ExtendedWarranty!D{ext_rows}", "0.00",
-             "Bench hours logged on those jobs divided by the jobs. The fee per job is fixed, so fewer hours means a higher return per bench hour."),
+            ("Extended warranty: bench hours per job", f"=ExtendedWarranty!D{ext_rows}", "0.00",
+             "Bench hours logged on those jobs divided by the jobs. Square Trade pays a fixed fee per job, so there fewer hours means a higher return per bench hour."),
         ]
     for i, (label, formula, fmt, how) in enumerate(rows, 11):
         put(sm, i, 1, label)
@@ -768,8 +768,8 @@ def build(a: dict, out: Path, paid_hours: float, target_share: float, unreliable
         "Stock preparation counts as output (Nick, 07/12/2026): a machine moved to 'BRC Stock Ready For Sale' by a rostered technician. "
         f"Moves by people not on the roster ({a['stock_other_users']} in the period) are left out. Kyle B is new and still learning, "
         "so a slower pace is expected on that row.",
-        "Extended warranty is third-party work paid at a fixed fee per job (Nick, 07/12/2026): Square Trade, Lumley and "
-        "Brightside. Brightside claims are raised by Harvey Norman stores and are assessed and approved before repair. "
+        "Extended warranty is third-party work (Nick, 07/12/2026): Square Trade, Lumley and Brightside, and Assurant "
+        "(Adam, 16/12/2026). Square Trade pays a fixed fee per job; the others now vary in price. Brightside claims are raised by Harvey Norman stores and are assessed and approved before repair. "
         "It is not manufacturer warranty and not customer-quoted work, so it has its "
         "own sheet and its own rows on the Turnaround sheet.",
         "Sheets: Daily (flow per day), Technicians (per person, with inputs), FixTimes (minutes by brand and model), "

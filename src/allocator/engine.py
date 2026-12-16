@@ -41,6 +41,7 @@ class Tech:
     pace: float = 1.0                   # bench time against the team for the same work; under 1 is faster
     from_queue: bool = False            # works from what is left in Queue; gets no jobs by score, only pinned ones
     site: str = "main"                  # where the technician works; a job goes only to technicians at its site
+    also_sites: list[str] = field(default_factory=list)  # other sites this technician also takes jobs from
     families: list[str] = field(default_factory=list)   # machine families the technician has repaired recently
     # run state
     carry_over: float = 0
@@ -117,6 +118,7 @@ def load_techs(doc: dict, capacity: dict | None = None) -> list[Tech]:
             works=works, leave=list(t.get("leave") or []), excludes=list(t.get("excludes") or []),
             queue_status_id=t.get("queue_status_id"), bench_share=share, pace=pace if hours_mode else 1.0,
             from_queue=bool(t.get("works_from_queue", False)), site=str(t.get("site", "main")),
+            also_sites=[str(s) for s in (t.get("also_sites") or [])],
             families=[str(f).upper() for f in (t.get("families") or [])],
         ))
     return techs
@@ -288,7 +290,7 @@ def _elig_excludes(rule, job, tech):
 
 def _elig_site(rule, job, tech):
     site = job.get("site") or "main"
-    return tech.site == site, f"job is done at the {site} site"
+    return site == tech.site or site in tech.also_sites, f"job is done at the {site} site"
 
 
 ELIGIBILITY_TYPES = {"stream_skill": _elig_stream, "brand_skill": _elig_brand, "tech_excludes": _elig_excludes,
@@ -549,5 +551,6 @@ def allocate(jobs: list[dict], techs: list[Tech], rules_doc: dict, run_date: dat
             "jobs": len(t.assigned), "streams": t.streams, "brands": t.brands,
             "bench_share": t.bench_share, "pace": t.pace, "works": t.works,
             "from_queue": t.from_queue, "queue_units": t.queue_units, "queue_jobs": t.queue_jobs, "site": t.site,
+            "also_sites": t.also_sites,
         } for t in techs],
     }

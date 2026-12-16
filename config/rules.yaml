@@ -70,7 +70,8 @@ derive:
     add_tags: [warranty]
     note: Warranty job (manufacturer account)
 
-  # Nick 07/12/2026: Square Trade, Lumley and Brightside are extended warranty, all paid at a fixed fee per job.
+  # Nick 07/12/2026: Square Trade, Lumley and Brightside are extended warranty. Adam 16/12/2026: Assurant too, and only
+  # Square Trade is still a fixed fee per job.
   # The tag gives these jobs their own bench-hour estimates and their own line in the email. It changes no priority
   # and no eligibility: Queue order and who gets the job are as before.
   - id: warranty.extended_account
@@ -78,7 +79,7 @@ derive:
     enabled: true
     when: {account_group: extended}
     add_tags: [extended_warranty]
-    note: Extended warranty job (fixed fee)
+    note: Extended warranty job
 
   # Breville Oracle and Dual Boiler machines (BES900, BES920, BES980, BES985, BES990, BES995, BEP920). Scott P, Kyle B,
   # JP R, Jesse J and Khan Q repair these. Patrick H did none in five weeks and is kept off them (Nick 07/12/2026)

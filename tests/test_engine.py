@@ -455,3 +455,26 @@ def test_plain_layout_has_no_styling():
     for j in jobs:                                                              # every job is listed once
         assert plain.count(f"<li><b>{j['job_number']}</b>") == 1
     assert "Leaks &amp; &#34;hisses&#34;" in plain
+
+
+def test_also_sites_and_dual_boiler_only_exclusion():
+    rules = {**RULES, "eligibility": RULES["eligibility"] + [
+        {"id": "e.site", "area": "skills_brand", "type": "site_match"},
+        {"id": "e.excl", "area": "skills_brand", "type": "tech_excludes"}]}
+    both = Tech(id=1, name="Both", streams=["main", "nespresso"], brands={"Breville": 3}, daily_capacity=5,
+                site="main", also_sites=["nespresso"])
+    db_only = Tech(id=2, name="DB only", streams=["main"], brands={"Breville": 3}, daily_capacity=5,
+                   excludes=[{"tags": {"has": "oracle_dual_boiler"}, "not": {"family": "BES920"}}])
+    jobs = [job(1, site="nespresso", stream="nespresso"),                         # only Both works at the factory
+            job(2, family="BES980", tags=["oracle_dual_boiler"], is_urgent=True),  # Oracle: DB only is excluded
+            job(3, family="BES920", tags=["oracle_dual_boiler"], is_urgent=True)]  # Dual Boiler: DB only may take it
+    result = allocate(jobs, [both, db_only], rules, RUN, {})
+    placed = by_job(result)
+    assert placed[1]["tech_id"] == 1
+    assert placed[2]["tech_id"] == 1
+    only_db = allocate([job(3, family="BES920", tags=["oracle_dual_boiler"])], [db_only], rules, RUN, {})
+    assert by_job(only_db)[3]["tech_id"] == 2
+    no_oracle = allocate([job(2, family="BES980", tags=["oracle_dual_boiler"])], [db_only], rules, RUN, {})
+    assert not no_oracle["assignments"]
+    assert [t["site"] for t in result["technicians"]] == ["main", "main"]
+    assert result["technicians"][0]["also_sites"] == ["nespresso"]

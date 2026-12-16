@@ -24,8 +24,11 @@ accounts:                 # ChargeToCNTR -> label shown in the email and usable 
   21827: Breville
   3075: Nespresso
 
-extended_warranty:        # ChargeToCNTR -> label. Third-party extended warranty work, paid at a fixed fee per job. Confirmed by Nick 07/12/2026.
-  218157: Square Trade    # Straight fix, no quote step
+extended_warranty:        # ChargeToCNTR -> label. Third-party extended warranty work (Nick, 07/12/2026).
+                          # Adam, 16/12/2026: Square Trade is a fixed fee per job. The others now vary in price.
+                          # Adam, 16/12/2026: Assurant is also an extended warranty provider. Its account number is
+                          # still needed; until it is added here, Assurant jobs count as customer-paid.
+  218157: Square Trade    # Straight fix, no quote step. Fixed fee per job
   10241: Lumley           # Named by Nick 07/12/2026 from job 790463
   8851: Brightside        # Claims raised by Harvey Norman stores. Assessed, then approved by Brightside before repair.
 

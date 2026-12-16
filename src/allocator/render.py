@@ -84,7 +84,7 @@ def site_name(site: str | None) -> str:
     return SITES.get(site or "main", str(site).capitalize())
 
 
-JOB_KINDS = (("warranty", "Manufacturer warranty"), ("extended_warranty", "Extended warranty (fixed fee)"),
+JOB_KINDS = (("warranty", "Manufacturer warranty"), ("extended_warranty", "Extended warranty"),
              ("other", "Customer-paid and other"))
 
 
@@ -206,7 +206,7 @@ def build_context(result: dict, cfg_settings: dict, meta: dict) -> dict:
                       "new": num(t["assigned_units"]), "job_list": by_tech.get(t["id"], []),
                       "queue_list": left_by_tech.get(t["id"], []),
                       "job_count": len(by_tech.get(t["id"], [])) + len(left_by_tech.get(t["id"], [])),
-                      "stream_label": ", ".join(t["streams"]), "site_label": site_name(t.get("site"))})
+                      "stream_label": ", ".join(t["streams"]), "site_label": " and ".join(site_name(s) for s in [t.get("site"), *(t.get("also_sites") or [])])})
     techs.sort(key=lambda t: (t.get("site", "main"), -t["job_count"], t["name"]))
     queue_workers = [t for t in techs if t.get("from_queue")]
     left = sum(len(t["queue_list"]) for t in queue_workers)

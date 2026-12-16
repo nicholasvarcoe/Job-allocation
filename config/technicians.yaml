@@ -4,6 +4,7 @@
 # daily_capacity: jobs a day. Drafted from history; it includes work that did not come through Queue.
 # enabled: false = never allocated. Drafted false where history shows field or commercial work only.
 # site: main (default) or nespresso. A job goes only to technicians at its site. rules.yaml decides a job's site.
+# also_sites: optional. Other sites this person also takes jobs from, e.g. [nespresso].
 # bench_share: share of the paid day planned for Queue jobs on a bench (1.0 = full-time bench). Used when
 #   capacity.unit in settings.yaml is bench_hours: daily bench hours = paid_hours x target_share x bench_share.
 # pace: bench hours this person logged on their Queue jobs, divided by the fix-time table's hours for the jobs
@@ -43,10 +44,12 @@ technicians:
     enabled: true
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
-    brands: {Breville: 3, DeLonghi: 2, Nespresso: 1}
+    brands: {Breville: 3, DeLonghi: 2, Nespresso: 1, Meraki: 1}   # Meraki: Adam, 16/12/2026, Kevin and Brian repair Meraki
     families: [BNE900, BNE800, BNE500, EN510, EN640]
     daily_capacity: 7
-    bench_share: 1.0  # Nick, 07/12/2026: on the bench a lot. Standard 7.6-hour weekday; his extra hours are Saturdays
+    bench_share: 1.0  # Nick, 07/12/2026: on the bench a lot
+    paid_hours: 10.0  # Adam, 16/12/2026: overtime is 8 hours on Saturday plus 4 extra hours on 3 weekdays (Nick). 7.6 + 12/5.
+                      # Averaged over the week until the 3 days are known. Saturdays are not planned (Nick, 16/12/2026)
     pace: 0.70        # 140 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
@@ -58,10 +61,10 @@ technicians:
     enabled: true
     site: nespresso      # Nick, 07/12/2026: based at the Nespresso factory
     streams: [main, nespresso]
-    brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1}
+    brands: {DeLonghi: 3, Breville: 2, Nespresso: 1, Meraki: 1, Fellow: 1}   # Fellow: Adam, 16/12/2026, Brian is the only one
     families: [EN267, BVE850, BNE500, EN510, EN640]
     daily_capacity: 4
-    bench_share: 0.4  # DRAFT. Nick, 07/12/2026: a manager. 0.4 is his logged bench time against paid hours
+    bench_share: 0.775  # Adam, 16/12/2026: 75 to 80% of his day on the bench. Midpoint used
     pace: 0.55        # 56 jobs
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
@@ -122,7 +125,7 @@ technicians:
     brands: {DeLonghi: 3}
     families: [ECAM290, EC9355, ECAM450, ECAM370, EC885, ECAM610, ESAM6600]
     daily_capacity: 4
-    bench_share: 0.5  # Nick, 07/12/2026: about half the day; the rest is stock preparation
+    bench_share: 0.5  # Nick, 07/12/2026, and Adam, 16/12/2026: 50% Queue, 50% other work
     pace: 1.00        # bench log not reliable, so team pace
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
@@ -136,9 +139,9 @@ technicians:
     brands: {DeLonghi: 3}
     families: [EC9155, EC9555, EC9355, EC9335]
     daily_capacity: 4
-    bench_share: 0.6  # DRAFT from data: 41% of his bench time is stock jobs that do not come through Queue
+    bench_share: 0.875  # Adam, 16/12/2026: 85 to 90% of his day on Queue jobs. Midpoint used
     pace: 1.40        # 49 jobs
-    works: [mon, tue, wed, thu]   # DRAFT from data: no activity on any Friday, 02/11 to 04/12/2026. Confirm
+    works: [mon, tue, wed, thu, fri]   # Adam, 16/12/2026: now works Monday to Friday
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
     excludes: []         # e.g. - {tags: {has: hard}}
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
@@ -153,7 +156,7 @@ technicians:
     brands: {Breville: 3}
     families: [BES870, BES500]
     daily_capacity: 3
-    bench_share: 0.5  # Nick, 07/12/2026: about half the day; the rest is stock preparation
+    bench_share: 0.7  # Adam, 16/12/2026: about 70% of his day on Queue jobs (was 50%)
     pace: 1.00        # bench log not reliable, so team pace
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
@@ -174,15 +177,19 @@ technicians:
   - id: 66
     name: Khan Q
     enabled: true
-    streams: [main]
-    brands: {Breville: 3, DeLonghi: 2, Saeco: 1}
+    also_sites: [nespresso]   # Adam, 16/12/2026: works at both sites
+    streams: [main, nespresso]
+    brands: {Breville: 3, DeLonghi: 2, Saeco: 1, Nespresso: 1}   # Saeco: Adam, 16/12/2026, Khan only. Nespresso added for factory work
     families: [BVE850, BES980, ENV90]
     daily_capacity: 3
-    bench_share: 0.6  # DRAFT from data: 42% of his bench time is stock jobs that do not come through Queue
+    bench_share: 0.6  # Adam, 16/12/2026: varies week to week. Used only to size his list of jobs left in Queue
     pace: 1.05        # 44 jobs
+    works_from_queue: true   # Nick, 16/12/2026: leave Khan out of the allocation. He works from what is left in Queue
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
-    excludes: []         # e.g. - {tags: {has: hard}}
+    excludes:
+      - {tags: {has: oracle_dual_boiler}}   # Adam, 16/12/2026: Khan does not repair Oracle or Dual Boiler machines
+      - {brand: DeLonghi, site: main}         # Adam, 16/12/2026: main workshop De'Longhi goes to Patrick H, David L and Saud A
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
     # history: 254 jobs. Breville 174, DeLonghi 43, Saeco 25, Gaggia 6, (no brand) 3. Streams: main 248, nespresso 6, field 0.
   - id: 50
@@ -285,7 +292,8 @@ technicians:
     pace: 1.20        # 48 jobs. Nick, 07/12/2026: new and still learning
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
-    excludes: []         # e.g. - {tags: {has: hard}}
+    excludes:
+      - {not: {tags: {has: oracle_dual_boiler}}}   # Adam, 16/12/2026: only Oracle and Dual Boiler machines, for now
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
     # history: 71 jobs. Breville 71. Streams: main 71, nespresso 0, field 0.
   - id: 83
@@ -319,11 +327,12 @@ technicians:
     brands: {Breville: 3}
     families: [BES920]
     daily_capacity: 1
-    bench_share: 0.35 # DRAFT from data: 2.2 bench hours a day on his own jobs. Confirm
+    bench_share: 0.35 # Adam, 16/12/2026: about 35%, depending on the day
     pace: 1.00        # 13 jobs only, so team pace
     works: [mon, tue, wed, thu, fri]
     leave: []            # e.g. - {from: 2026-12-21, to: 2027-01-04, note: annual leave}
-    excludes: []         # e.g. - {tags: {has: hard}}
+    excludes:
+      - {tags: {has: oracle_dual_boiler}, not: {family: BES920}}   # Adam, 16/12/2026: Dual Boiler (BES920) only, no Oracles
     queue_status_id: null  # Phase 2: this technician's personal queue status in Business Manager
     # history: 24 jobs. Breville 23, (no brand) 1. Streams: main 24, nespresso 0, field 0.
   - id: 16
